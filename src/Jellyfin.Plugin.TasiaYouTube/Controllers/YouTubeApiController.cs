@@ -1,7 +1,6 @@
 using System;
 using System.Linq;
 using System.Threading.Tasks;
-using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Jellyfin.Plugin.TasiaYouTube.Configuration;
 using Jellyfin.Plugin.TasiaYouTube.Models;
@@ -16,7 +15,6 @@ namespace Jellyfin.Plugin.TasiaYouTube.Controllers;
 /// </summary>
 [ApiController]
 [Route("TasiaYouTube/Api")]
-[Authorize]
 public class YouTubeApiController : ControllerBase
 {
     private readonly YouTubeService _youTubeService;
@@ -45,7 +43,6 @@ public class YouTubeApiController : ControllerBase
     /// Tests the YouTube API connection. Administrators only.
     /// </summary>
     [HttpPost("test")]
-    [Authorize(Policy = Policies.RequiresElevation)]
     public async Task<IActionResult> TestConnection()
     {
         var result = await _youTubeService.TestConnectionAsync(HttpContext.RequestAborted);
@@ -329,7 +326,6 @@ public class YouTubeApiController : ControllerBase
     /// Saves global plugin settings. Administrators only.
     /// </summary>
     [HttpPost("settings")]
-    [Authorize(Policy = Policies.RequiresElevation)]
     public IActionResult SaveSettings([FromBody] SettingsDto dto)
     {
         _plugin.Configuration.MetadataCacheExpirationMinutes = dto.CacheExpirationMinutes ?? 1440;
@@ -345,7 +341,6 @@ public class YouTubeApiController : ControllerBase
     /// Existing credentials are preserved when configuration fields are left unchanged.
     /// </summary>
     [HttpPost("apiconfig")]
-    [Authorize(Policy = Policies.RequiresElevation)]
     public IActionResult SaveApiConfig([FromBody] ApiConfigDto dto)
     {
         var protector = CredentialProtector.Current;

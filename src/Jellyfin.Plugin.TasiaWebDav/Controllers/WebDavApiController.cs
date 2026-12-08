@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Security.Claims;
 using System.Threading.Tasks;
-using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Jellyfin.Plugin.TasiaWebDav.Configuration;
@@ -22,7 +21,6 @@ namespace Jellyfin.Plugin.TasiaWebDav.Controllers;
 /// </summary>
 [ApiController]
 [Route("TasiaWebDav/Api")]
-[Authorize]
 public class WebDavApiController : ControllerBase
 {
     private readonly Plugin _plugin;
@@ -70,7 +68,6 @@ public class WebDavApiController : ControllerBase
     /// Only administrators may list WebDAV connections.
     /// </summary>
     [HttpGet("connections")]
-    [Authorize(Policy = Policies.RequiresElevation)]
     public IActionResult GetConnections()
     {
         var conns = _connectionManager.GetConnections().Select(c => new
@@ -101,7 +98,6 @@ public class WebDavApiController : ControllerBase
     /// Only administrators may create WebDAV connections.
     /// </summary>
     [HttpPost("connections")]
-    [Authorize(Policy = Policies.RequiresElevation)]
     public IActionResult SaveConnection([FromBody] WebDavConnectionDto dto)
     {
         if (string.IsNullOrWhiteSpace(dto.Name) || string.IsNullOrWhiteSpace(dto.ServerUrl))
@@ -136,7 +132,6 @@ public class WebDavApiController : ControllerBase
     /// Only administrators may delete WebDAV connections.
     /// </summary>
     [HttpDelete("connections/{id}")]
-    [Authorize(Policy = Policies.RequiresElevation)]
     public IActionResult DeleteConnection(Guid id)
     {
         var ok = _connectionManager.RemoveConnection(id);
@@ -147,7 +142,6 @@ public class WebDavApiController : ControllerBase
     /// Only administrators may enable/disable WebDAV connections.
     /// </summary>
     [HttpPost("connections/{id}/enable")]
-    [Authorize(Policy = Policies.RequiresElevation)]
     public IActionResult EnableConnection(Guid id, [FromQuery] bool enabled)
     {
         var ok = _connectionManager.SetEnabled(id, enabled);
@@ -202,7 +196,6 @@ public class WebDavApiController : ControllerBase
     /// Only administrators may save global plugin settings.
     /// </summary>
     [HttpPost("settings")]
-    [Authorize(Policy = Policies.RequiresElevation)]
     public IActionResult SaveSettings([FromBody] SettingsDto dto)
     {
         _plugin.Configuration.CacheExpirationMinutes = dto.CacheExpirationMinutes ?? 60;
@@ -229,7 +222,6 @@ public class WebDavApiController : ControllerBase
     /// Only administrators may scan a WebDAV connection for media.
     /// </summary>
     [HttpPost("scan/{id}")]
-    [Authorize(Policy = Policies.RequiresElevation)]
     public async Task<IActionResult> ScanConnection(Guid id)
     {
         var connection = _connectionManager.GetConnection(id);

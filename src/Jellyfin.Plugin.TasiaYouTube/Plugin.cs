@@ -154,10 +154,8 @@ public class Plugin : BasePlugin<PluginConfiguration>, IHasWebPages, IPluginServ
         _apiController = new YouTubeApiController(this, _youTubeService, _storage, _authorization);
         _cacheCleanupTask = new YouTubeCacheCleanupTask(_youTubeService, _storage);
 
-        // Register plugin assembly as MVC application part so plugin controllers are discovered.
-        var mvcBuilder = serviceCollection.AddControllers();
-        mvcBuilder.AddApplicationPart(typeof(Plugin).Assembly);
-
+        // Register services for DI. Jellyfin auto-discovers IMediaSourceProvider implementations.
+        // Do NOT call AddControllers() - Jellyfin already has its own MVC setup.
         serviceCollection.AddSingleton(this);
         serviceCollection.AddSingleton(_youTubeService);
         serviceCollection.AddSingleton(_storage);

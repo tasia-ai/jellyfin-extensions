@@ -161,10 +161,6 @@ public class Plugin : BasePlugin<PluginConfiguration>, IHasWebPages, IPluginServ
         _apiController = new WebDavApiController(this, _connectionManager, _libraryScanner, _authorization);
         _mediaSourceProvider = new WebDavMediaSourceProvider(this, _connectionManager, _libraryScanner);
 
-        // Register plugin assembly as MVC application part so plugin controllers are discovered.
-        var mvcBuilder = serviceCollection.AddControllers();
-        mvcBuilder.AddApplicationPart(typeof(Plugin).Assembly);
-
         // Register services for DI. Jellyfin auto-discovers IMediaSourceProvider implementations.
         serviceCollection.AddSingleton(this);
         serviceCollection.AddSingleton(_connectionManager);

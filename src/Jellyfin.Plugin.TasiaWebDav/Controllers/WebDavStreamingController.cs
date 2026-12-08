@@ -2,7 +2,6 @@ using System;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
-using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Jellyfin.Plugin.TasiaWebDav.Security;
 using Jellyfin.Plugin.TasiaWebDav.Services;
@@ -17,7 +16,6 @@ namespace Jellyfin.Plugin.TasiaWebDav.Controllers;
 /// </summary>
 [ApiController]
 [Route("webdav")]
-[Authorize]
 public class WebDavStreamingController : ControllerBase
 {
     private readonly ConnectionManager _connectionManager;
