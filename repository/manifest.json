@@ -15,6 +15,14 @@
         "targetAbi": "12.4.0.0",
         "timestamp": "2026-12-08T11:00:00Z",
         "version": "1.0.0"
+      },
+      {
+        "changelog": "## [1.0.1] - 2026-12-08\n\n### Fixes\n- Fixed parameterless constructor for Jellyfin 12.x plugin discovery\n- Fixed ILibraryManager null handling during early plugin registration\n- Fixed DI registration of Plugin instance for WebDavMediaSourceProvider\n- Both plugins now load successfully on Jellyfin 12.4.0\n",
+        "checksum": "8449ec59b9db8f2b034f1c550bd27d4d",
+        "sourceUrl": "https://github.com/tasia-ai/jellyfin-extensions/raw/main/repository/Tasia.WebDav.1.0.1.zip",
+        "targetAbi": "12.4.0.0",
+        "timestamp": "2026-12-08T11:30:00Z",
+        "version": "1.0.1"
       }
     ]
   },
@@ -34,6 +42,14 @@
         "targetAbi": "12.4.0.0",
         "timestamp": "2026-12-08T11:00:00Z",
         "version": "1.0.0"
+      },
+      {
+        "changelog": "## [1.0.1] - 2026-12-08\n\n### Fixes\n- Fixed parameterless constructor for Jellyfin 12.x plugin discovery\n- Fixed DI registration of Plugin instance for YouTubeCacheCleanupTask\n- Both plugins now load successfully on Jellyfin 12.4.0\n",
+        "checksum": "6c01561f82e2f5e73811560e89089a2f",
+        "sourceUrl": "https://github.com/tasia-ai/jellyfin-extensions/raw/main/repository/Tasia.YouTube.1.0.1.zip",
+        "targetAbi": "12.4.0.0",
+        "timestamp": "2026-12-08T11:30:00Z",
+        "version": "1.0.1"
       }
     ]
   }
