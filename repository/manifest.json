@@ -10,10 +10,10 @@
     "versions": [
       {
         "changelog": "## [1.0.0] - 2026-12-08\n\n### Features\n- Native WebDAV client plugin for Jellyfin 12\n- Unlimited WebDAV connections with Basic, Digest, anonymous, and token auth\n- AES-256-GCM encrypted credential storage\n- PROPFIND directory enumeration with recursive scanning\n- HTTP Range requests for Direct Play, Direct Stream, and seeking\n- Authenticated plugin-managed streaming endpoint (no credentials in URLs)\n- Directory listing cache with configurable expiration\n- Background synchronization via Jellyfin scheduled tasks\n- Connection testing, diagnostics, enable/disable\n- Path traversal protection, TLS validation, redirect validation\n- Read-only remote access; library removal does not delete remote files\n",
-        "checksum": "ebc944d997d973ce41acbd49f0ba4919",
+        "checksum": "4e7d233a5502b3d12a36327b2b480b35",
         "sourceUrl": "https://github.com/tasia-ai/jellyfin-extensions/raw/main/repository/Tasia.WebDav.1.0.0.zip",
         "targetAbi": "12.4.0.0",
-        "timestamp": "2026-12-08T04:00:00Z",
+        "timestamp": "2026-12-08T05:00:00Z",
         "version": "1.0.0"
       }
     ]
@@ -29,10 +29,10 @@
     "versions": [
       {
         "changelog": "## [1.0.0] - 2026-12-08\n\n### Features\n- YouTube Data API v3 discovery (search, channels, playlists)\n- Official YouTube embedded player for playback\n- Keyword search with pagination\n- Channel and playlist browsing\n- YouTube URL parsing and video ID extraction\n- Embeddability checks with external playback fallback\n- Per-user favorites, bookmarks, search history, recently opened videos\n- Admin configuration page with API connection test\n- API key encrypted at rest; users never see secrets\n- Search rate limits and user/group access restrictions\n- Dark and light theme compatible, responsive layout\n",
-        "checksum": "ee5ed185c4dae6b3b08d782d0ef73844",
+        "checksum": "12f7100ead7fc3596e35722132501131",
         "sourceUrl": "https://github.com/tasia-ai/jellyfin-extensions/raw/main/repository/Tasia.YouTube.1.0.0.zip",
         "targetAbi": "12.4.0.0",
-        "timestamp": "2026-12-08T04:00:00Z",
+        "timestamp": "2026-12-08T05:00:00Z",
         "version": "1.0.0"
       }
     ]
