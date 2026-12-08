@@ -5,15 +5,15 @@
     "guid": "5f637190-C5BB-4391-9CD7-37DC53F2335D",
     "imageUrl": "https://raw.githubusercontent.com/tasia-ai/jellyfin-extensions/main/repository/icon-webdav.png",
     "name": "Tasia WebDAV",
-    "overview": "Connect Jellyfin to remote WebDAV servers. Supports unlimited connections, Basic/Digest/anonymous/token auth, encrypted credentials, HTTP Range streaming, directory cache, background sync, and read-only remote media access.",
+    "overview": "Connect Jellyfin to remote WebDAV servers. Supports unlimited connections, Basic, Digest, anonymous, and token auth, AES-256-GCM encrypted credentials, PROPFIND directory enumeration with recursive scanning, HTTP Range requests for Direct Play/Direct Stream/seeking, authenticated plugin-managed streaming endpoint (no credentials in URLs), directory listing cache with configurable expiration, background synchronization via Jellyfin scheduled tasks, connection testing, diagnostics, enable/disable, path traversal protection, TLS validation, redirect validation, and read-only remote access (library removal does not delete remote files).",
     "owner": "tasia-ai",
     "versions": [
       {
-        "changelog": "## [1.0.0] - 2026-12-08\n\n### Features\n- Native WebDAV client plugin for Jellyfin\n- Unlimited WebDAV connections with Basic, Digest, anonymous, and token auth\n- AES-256-GCM encrypted credential storage\n- PROPFIND directory enumeration with recursive scanning\n- HTTP Range requests for Direct Play, Direct Stream, and seeking\n- Authenticated plugin-managed streaming endpoint (no credentials in URLs)\n- Directory listing cache with configurable expiration\n- Background synchronization via Jellyfin scheduled tasks\n- Connection testing, diagnostics, enable/disable\n- Path traversal protection, TLS validation, redirect validation\n- Read-only remote access; library removal does not delete remote files\n",
-        "checksum": "a35fa34e5a678b62d45858869bf7c23e",
+        "changelog": "## [1.0.0] - 2026-12-08\n\n### Features\n- Native WebDAV client plugin for Jellyfin 12\n- Unlimited WebDAV connections with Basic, Digest, anonymous, and token auth\n- AES-256-GCM encrypted credential storage\n- PROPFIND directory enumeration with recursive scanning\n- HTTP Range requests for Direct Play, Direct Stream, and seeking\n- Authenticated plugin-managed streaming endpoint (no credentials in URLs)\n- Directory listing cache with configurable expiration\n- Background synchronization via Jellyfin scheduled tasks\n- Connection testing, diagnostics, enable/disable\n- Path traversal protection, TLS validation, redirect validation\n- Read-only remote access; library removal does not delete remote files\n",
+        "checksum": "8c1b461a581b3061939de758c754e93b",
         "sourceUrl": "https://github.com/tasia-ai/jellyfin-extensions/raw/main/repository/Tasia.WebDav.1.0.0.zip",
-        "targetAbi": "10.10.7.0",
-        "timestamp": "2026-12-08T01:00:00Z",
+        "targetAbi": "12.4.0.0",
+        "timestamp": "2026-12-08T02:00:00Z",
         "version": "1.0.0"
       }
     ]
@@ -29,10 +29,10 @@
     "versions": [
       {
         "changelog": "## [1.0.0] - 2026-12-08\n\n### Features\n- YouTube Data API v3 discovery (search, channels, playlists)\n- Official YouTube embedded player for playback\n- Keyword search with pagination\n- Channel and playlist browsing\n- YouTube URL parsing and video ID extraction\n- Embeddability checks with external playback fallback\n- Per-user favorites, bookmarks, search history, recently opened videos\n- Admin configuration page with API connection test\n- API key encrypted at rest; users never see secrets\n- Search rate limits and user/group access restrictions\n- Dark and light theme compatible, responsive layout\n",
-        "checksum": "7c8ccaeaae1104ec5130655c60cd446c",
+        "checksum": "69dc00153d45103b97090da5a336e2c0",
         "sourceUrl": "https://github.com/tasia-ai/jellyfin-extensions/raw/main/repository/Tasia.YouTube.1.0.0.zip",
-        "targetAbi": "10.10.7.0",
-        "timestamp": "2026-12-08T01:00:00Z",
+        "targetAbi": "12.4.0.0",
+        "timestamp": "2026-12-08T02:00:00Z",
         "version": "1.0.0"
       }
     ]
