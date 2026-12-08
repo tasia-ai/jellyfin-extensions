@@ -153,7 +153,8 @@ public class Plugin : BasePlugin<PluginConfiguration>, IHasWebPages, IPluginServ
         _libraryScanner = new LibraryScanner(this, _connectionManager);
 
         // Resolve ILibraryManager from the host's service provider for library permission checks.
-        var libraryManager = applicationHost.ServiceProvider.GetService<ILibraryManager>();
+        // May be null during early plugin registration; handled lazily in authorization.
+        var libraryManager = applicationHost.ServiceProvider?.GetService<ILibraryManager>();
 
         _authorization = new WebDavAuthorization(_connectionManager, libraryManager);
         _streamingController = new WebDavStreamingController(_connectionManager, _libraryScanner, _authorization);

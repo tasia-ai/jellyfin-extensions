@@ -55,7 +55,7 @@ public class WebDavAuthorization : IWebDavAuthorization
 
         // Validate that the user has library access to the requested media item.
         // Authentication alone must not grant access to arbitrary files.
-        if (!string.IsNullOrEmpty(mediaItemId) && Guid.TryParse(mediaItemId, out var itemGuid))
+        if (!string.IsNullOrEmpty(mediaItemId) && Guid.TryParse(mediaItemId, out var itemGuid) && _libraryManager != null)
         {
             var item = _libraryManager.GetItemById<BaseItem>(itemGuid, userId.Value);
             if (item == null)
