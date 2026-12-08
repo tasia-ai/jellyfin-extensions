@@ -20,3 +20,5 @@ Thumbs.db
 
 # Logs
 *.log
+repository/webdav/
+repository/youtube/
