@@ -158,6 +158,7 @@ public class Plugin : BasePlugin<PluginConfiguration>, IHasWebPages, IPluginServ
         var mvcBuilder = serviceCollection.AddControllers();
         mvcBuilder.AddApplicationPart(typeof(Plugin).Assembly);
 
+        serviceCollection.AddSingleton(this);
         serviceCollection.AddSingleton(_youTubeService);
         serviceCollection.AddSingleton(_storage);
         serviceCollection.AddSingleton(_authorization);

@@ -166,6 +166,7 @@ public class Plugin : BasePlugin<PluginConfiguration>, IHasWebPages, IPluginServ
         mvcBuilder.AddApplicationPart(typeof(Plugin).Assembly);
 
         // Register services for DI. Jellyfin auto-discovers IMediaSourceProvider implementations.
+        serviceCollection.AddSingleton(this);
         serviceCollection.AddSingleton(_connectionManager);
         serviceCollection.AddSingleton(_libraryScanner);
         serviceCollection.AddSingleton<IWebDavAuthorization>(_authorization);
