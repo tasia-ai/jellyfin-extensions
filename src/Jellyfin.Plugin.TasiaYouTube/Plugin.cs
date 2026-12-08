@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Reflection;
 using Jellyfin.Plugin.TasiaYouTube.Configuration;
 using Jellyfin.Plugin.TasiaYouTube.Controllers;
 using Jellyfin.Plugin.TasiaYouTube.ScheduledTasks;
@@ -12,6 +13,7 @@ using MediaBrowser.Controller;
 using MediaBrowser.Controller.Plugins;
 using MediaBrowser.Model.Plugins;
 using MediaBrowser.Model.Serialization;
+using Microsoft.AspNetCore.Mvc.ApplicationParts;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Jellyfin.Plugin.TasiaYouTube;
@@ -87,6 +89,10 @@ public class Plugin : BasePlugin<PluginConfiguration>, IHasWebPages, IPluginServ
         _authorization = new YouTubeAuthorization(_storage);
         _apiController = new YouTubeApiController(this, _youTubeService, _storage, _authorization);
         _cacheCleanupTask = new YouTubeCacheCleanupTask(_youTubeService, _storage);
+
+        // Register plugin assembly as MVC application part so plugin controllers are discovered.
+        var mvcBuilder = serviceCollection.AddControllers();
+        mvcBuilder.AddApplicationPart(typeof(Plugin).Assembly);
 
         serviceCollection.AddSingleton(_youTubeService);
         serviceCollection.AddSingleton(_storage);

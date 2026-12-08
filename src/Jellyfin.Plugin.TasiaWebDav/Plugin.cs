@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Reflection;
 using Jellyfin.Plugin.TasiaWebDav.Configuration;
 using Jellyfin.Plugin.TasiaWebDav.Controllers;
 using Jellyfin.Plugin.TasiaWebDav.Library;
@@ -13,6 +14,7 @@ using MediaBrowser.Controller.Library;
 using MediaBrowser.Controller.Plugins;
 using MediaBrowser.Model.Plugins;
 using MediaBrowser.Model.Serialization;
+using Microsoft.AspNetCore.Mvc.ApplicationParts;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Jellyfin.Plugin.TasiaWebDav;
@@ -90,6 +92,10 @@ public class Plugin : BasePlugin<PluginConfiguration>, IHasWebPages, IPluginServ
         _streamingController = new WebDavStreamingController(_connectionManager, _libraryScanner, _authorization);
         _apiController = new WebDavApiController(this, _connectionManager, _libraryScanner);
         _mediaSourceProvider = new WebDavMediaSourceProvider(this, _connectionManager, _libraryScanner);
+
+        // Register plugin assembly as MVC application part so plugin controllers are discovered.
+        var mvcBuilder = serviceCollection.AddControllers();
+        mvcBuilder.AddApplicationPart(typeof(Plugin).Assembly);
 
         // Register services for DI. Jellyfin auto-discovers IMediaSourceProvider implementations.
         serviceCollection.AddSingleton(_connectionManager);
