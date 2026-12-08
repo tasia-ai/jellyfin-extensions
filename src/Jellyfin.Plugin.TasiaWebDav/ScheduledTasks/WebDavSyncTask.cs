@@ -73,6 +73,7 @@ public class WebDavSyncTask : IScheduledTask
         {
             new TaskTriggerInfo
             {
+                Type = TaskTriggerInfoType.IntervalTrigger,
                 IntervalTicks = TimeSpan.FromHours(2).Ticks
             }
         };

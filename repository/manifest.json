@@ -18,7 +18,7 @@
       },
       {
         "changelog": "## [1.0.1] - 2026-12-08\n\n### Fixes\n- Fixed parameterless constructor for Jellyfin 12.x plugin discovery\n- Fixed ILibraryManager null handling during early plugin registration\n- Fixed DI registration of Plugin instance for WebDavMediaSourceProvider\n- Both plugins now load successfully on Jellyfin 12.4.0\n",
-        "checksum": "daa30799eac73b0d0550e0a2af4d8edb",
+        "checksum": "2575d2981c95f4fd19629bda9346eaa5",
         "sourceUrl": "https://github.com/tasia-ai/jellyfin-extensions/raw/main/repository/Tasia.WebDav.1.0.1.zip",
         "targetAbi": "12.4.0.0",
         "timestamp": "2026-12-08T12:00:00Z",
