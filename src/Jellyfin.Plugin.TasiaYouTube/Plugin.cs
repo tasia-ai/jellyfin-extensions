@@ -47,6 +47,16 @@ public class Plugin : BasePlugin<PluginConfiguration>, IHasWebPages, IPluginServ
         Instance = this;
     }
 
+    /// <summary>
+    /// Parameterless constructor required by Jellyfin 12.x plugin discovery
+    /// (PluginManager.RegisterServices uses Activator.CreateInstance(type)).
+    /// </summary>
+    public Plugin()
+        : base(null!, null!)
+    {
+        Instance = this;
+    }
+
     /// <inheritdoc />
     public override string Name => "Tasia YouTube Browser";
 
