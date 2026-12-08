@@ -51,9 +51,9 @@ Tasia.Jellyfin.Extensions/
 
 ## Target Jellyfin Version
 
-- **Jellyfin Server**: 10.10.x (net8.0)
-- **Packages**: Jellyfin.Controller 10.10.7, Jellyfin.Model 10.10.7
-- **Target Framework**: .NET 8.0
+- **Jellyfin Server**: 12.x (net10.0)
+- **Packages**: Jellyfin.Controller 12.4.0, Jellyfin.Model 12.4.0
+- **Target Framework**: .NET 10.0
 
 ## Building
 
