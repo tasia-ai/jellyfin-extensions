@@ -11,6 +11,7 @@ using MediaBrowser.Common.Configuration;
 using MediaBrowser.Common.Plugins;
 using MediaBrowser.Controller;
 using MediaBrowser.Controller.Plugins;
+using MediaBrowser.Controller.Session;
 using MediaBrowser.Model.Plugins;
 using MediaBrowser.Model.Serialization;
 using Microsoft.AspNetCore.Mvc.ApplicationParts;
@@ -86,8 +87,12 @@ public class Plugin : BasePlugin<PluginConfiguration>, IHasWebPages, IPluginServ
     {
         _youTubeService = new YouTubeService(this);
         _storage = new YouTubeStorage(this);
-        _authorization = new YouTubeAuthorization(_storage);
-        _apiController = new YouTubeApiController(this, _youTubeService, _storage, _authorization);
+
+        // Resolve ISessionManager from the host's service provider for token validation fallback.
+        var sessionManager = applicationHost.ServiceProvider.GetService<ISessionManager>();
+
+        _authorization = new YouTubeAuthorization(_storage, sessionManager);
+        _apiController = new YouTubeApiController(this, _youTubeService, _storage, _authorization, sessionManager);
         _cacheCleanupTask = new YouTubeCacheCleanupTask(_youTubeService, _storage);
 
         // Register plugin assembly as MVC application part so plugin controllers are discovered.

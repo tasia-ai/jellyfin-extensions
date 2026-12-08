@@ -6,6 +6,7 @@ using Jellyfin.Plugin.TasiaYouTube.Configuration;
 using Jellyfin.Plugin.TasiaYouTube.Models;
 using Jellyfin.Plugin.TasiaYouTube.Security;
 using Jellyfin.Plugin.TasiaYouTube.Services;
+using MediaBrowser.Controller.Session;
 
 namespace Jellyfin.Plugin.TasiaYouTube.Controllers;
 
@@ -20,22 +21,25 @@ public class YouTubeApiController : ControllerBase
     private readonly YouTubeStorage _storage;
     private readonly IYouTubeAuthorization _authorization;
     private readonly Plugin _plugin;
+    private readonly ISessionManager _sessionManager;
 
     public YouTubeApiController(
         Plugin plugin,
         YouTubeService youTubeService,
         YouTubeStorage storage,
-        IYouTubeAuthorization authorization)
+        IYouTubeAuthorization authorization,
+        ISessionManager sessionManager)
     {
         _plugin = plugin;
         _youTubeService = youTubeService;
         _storage = storage;
         _authorization = authorization;
+        _sessionManager = sessionManager;
     }
 
     private string? GetUserId()
     {
-        return YouTubeAuthorization.GetUserId(HttpContext);
+        return YouTubeAuthorization.GetUserId(HttpContext, _sessionManager);
     }
 
     private IActionResult RequireUser(out string? userId)

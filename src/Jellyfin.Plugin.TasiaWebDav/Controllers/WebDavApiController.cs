@@ -1,16 +1,22 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Security.Claims;
 using System.Threading.Tasks;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Jellyfin.Plugin.TasiaWebDav.Configuration;
+using Jellyfin.Plugin.TasiaWebDav.Security;
 using Jellyfin.Plugin.TasiaWebDav.Services;
 using Jellyfin.Plugin.TasiaWebDav.WebDav;
+using MediaBrowser.Controller.Session;
 
 namespace Jellyfin.Plugin.TasiaWebDav.Controllers;
 
 /// <summary>
 /// JSON API used by the Tasia WebDAV configuration page.
+/// All endpoints require Jellyfin authentication via Authorization: MediaBrowser Token="..." header.
+/// WebDAV credentials (stored encrypted server-side) are never returned to the client.
 /// </summary>
 [ApiController]
 [Route("TasiaWebDav/Api")]
@@ -19,20 +25,91 @@ public class WebDavApiController : ControllerBase
     private readonly Plugin _plugin;
     private readonly ConnectionManager _connectionManager;
     private readonly LibraryScanner _libraryScanner;
+    private readonly IWebDavAuthorization _authorization;
+    private readonly ISessionManager _sessionManager;
 
     public WebDavApiController(
         Plugin plugin,
         ConnectionManager connectionManager,
-        LibraryScanner libraryScanner)
+        LibraryScanner libraryScanner,
+        IWebDavAuthorization authorization,
+        ISessionManager sessionManager)
     {
         _plugin = plugin;
         _connectionManager = connectionManager;
         _libraryScanner = libraryScanner;
+        _authorization = authorization;
+        _sessionManager = sessionManager;
+    }
+
+    private Guid? GetUserId()
+    {
+        if (HttpContext.User.Identity?.IsAuthenticated ?? false)
+        {
+            var claim = HttpContext.User.Claims.FirstOrDefault(c =>
+                c.Type == ClaimTypes.NameIdentifier ||
+                c.Type == "sub" ||
+                c.Type == "uid");
+            if (claim != null && Guid.TryParse(claim.Value, out var parsed))
+            {
+                return parsed;
+            }
+        }
+
+        // Fallback: validate Authorization: MediaBrowser Token="..." header directly
+        if (HttpContext.Request.Headers.ContainsKey("Authorization"))
+        {
+            var authHeader = HttpContext.Request.Headers["Authorization"].ToString();
+            if (authHeader.StartsWith("MediaBrowser Token=\"", StringComparison.OrdinalIgnoreCase))
+            {
+                var token = authHeader["MediaBrowser Token=\"".Length..].TrimEnd('"');
+                try
+                {
+                    var remoteEndpoint = HttpContext.Connection.RemoteIpAddress?.ToString() ?? string.Empty;
+                    var session = _sessionManager.GetSessionByAuthenticationToken(
+                        token, "TasiaWebDav", remoteEndpoint).GetAwaiter().GetResult();
+                    if (session != null && session.UserId != Guid.Empty)
+                    {
+                        return session.UserId;
+                    }
+                }
+                catch
+                {
+                    // Token invalid
+                }
+            }
+        }
+
+        return null;
+    }
+
+    private IActionResult RequireUser(out Guid? userId)
+    {
+        userId = GetUserId();
+        if (userId == null)
+        {
+            return Unauthorized(new { error = "Authentication required." });
+        }
+        return Ok(); // placeholder
+    }
+
+    /// <summary>
+    /// Only administrators may create, modify or delete WebDAV connections.
+    /// </summary>
+    private static bool IsAdmin(HttpContext context)
+    {
+        return context.User.Identity?.IsAuthenticated ?? false &&
+               (context.User.IsInRole("Administrator") ||
+                context.User.Claims.Any(c => c.Type == "urn:jellyfin:role:administrator" ||
+                                            c.Type == ClaimTypes.Role && c.Value == "Administrator"));
     }
 
     [HttpGet("connections")]
     public IActionResult GetConnections()
     {
+        var userId = GetUserId();
+        if (userId == null) return Unauthorized(new { error = "Authentication required." });
+
         var conns = _connectionManager.GetConnections().Select(c => new
         {
             c.Id,
@@ -60,6 +137,8 @@ public class WebDavApiController : ControllerBase
     [HttpPost("connections")]
     public IActionResult SaveConnection([FromBody] WebDavConnectionDto dto)
     {
+        if (!IsAdmin(HttpContext)) return Unauthorized(new { error = "Administrator access required." });
+
         if (string.IsNullOrWhiteSpace(dto.Name) || string.IsNullOrWhiteSpace(dto.ServerUrl))
         {
             return BadRequest(new { error = "Name and server URL are required." });
@@ -91,6 +170,8 @@ public class WebDavApiController : ControllerBase
     [HttpDelete("connections/{id}")]
     public IActionResult DeleteConnection(Guid id)
     {
+        if (!IsAdmin(HttpContext)) return Unauthorized(new { error = "Administrator access required." });
+
         var ok = _connectionManager.RemoveConnection(id);
         return ok ? Ok() : NotFound(new { error = "Connection not found." });
     }
@@ -98,6 +179,8 @@ public class WebDavApiController : ControllerBase
     [HttpPost("connections/{id}/enable")]
     public IActionResult EnableConnection(Guid id, [FromQuery] bool enabled)
     {
+        if (!IsAdmin(HttpContext)) return Unauthorized(new { error = "Administrator access required." });
+
         var ok = _connectionManager.SetEnabled(id, enabled);
         return ok ? Ok() : NotFound(new { error = "Connection not found." });
     }
@@ -105,6 +188,9 @@ public class WebDavApiController : ControllerBase
     [HttpPost("connections/{id}/test")]
     public async Task<IActionResult> TestConnection(Guid id)
     {
+        var userId = GetUserId();
+        if (userId == null) return Unauthorized(new { error = "Authentication required." });
+
         var connection = _connectionManager.GetConnection(id);
         if (connection == null)
         {
@@ -124,6 +210,9 @@ public class WebDavApiController : ControllerBase
     [HttpGet("settings")]
     public IActionResult GetSettings()
     {
+        var userId = GetUserId();
+        if (userId == null) return Unauthorized(new { error = "Authentication required." });
+
         return Ok(new
         {
             _plugin.Configuration.CacheExpirationMinutes,
@@ -136,6 +225,8 @@ public class WebDavApiController : ControllerBase
     [HttpPost("settings")]
     public IActionResult SaveSettings([FromBody] SettingsDto dto)
     {
+        if (!IsAdmin(HttpContext)) return Unauthorized(new { error = "Administrator access required." });
+
         _plugin.Configuration.CacheExpirationMinutes = dto.CacheExpirationMinutes ?? 60;
         _plugin.Configuration.MaxTempCacheSizeMB = dto.MaxTempCacheSizeMB ?? 1024;
         _plugin.Configuration.BackgroundSyncEnabled = dto.BackgroundSyncEnabled ?? true;
@@ -147,12 +238,17 @@ public class WebDavApiController : ControllerBase
     [HttpGet("diagnostics")]
     public IActionResult GetDiagnostics()
     {
+        var userId = GetUserId();
+        if (userId == null) return Unauthorized(new { error = "Authentication required." });
+
         return Ok(_connectionManager.GetDiagnostics());
     }
 
     [HttpPost("scan/{id}")]
     public async Task<IActionResult> ScanConnection(Guid id)
     {
+        if (!IsAdmin(HttpContext)) return Unauthorized(new { error = "Administrator access required." });
+
         var connection = _connectionManager.GetConnection(id);
         if (connection == null)
         {

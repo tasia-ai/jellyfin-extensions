@@ -175,6 +175,41 @@
     let connections = [];
     let editingId = null;
 
+    // --- Jellyfin authentication helpers ---
+    function getAuthToken() {
+        const urlParams = new URLSearchParams(window.location.search);
+        const token = urlParams.get('token') || urlParams.get('access_token');
+        if (token) return token;
+        const storageKeys = ['accessToken', 'access_token', 'jellyfin_access_token', 'sessionId', 'token'];
+        for (const key of storageKeys) {
+            const val = localStorage.getItem(key) || sessionStorage.getItem(key);
+            if (val) return val;
+        }
+        return null;
+    }
+
+    function getAuthHeaders() {
+        const token = getAuthToken();
+        const headers = {};
+        if (token) {
+            headers['Authorization'] = 'MediaBrowser Token="' + token + '"';
+        }
+        return headers;
+    }
+
+    async function apiFetch(path, options = {}) {
+        const baseUrl = window.location.protocol + '//' + window.location.host;
+        const url = path.startsWith('http') ? path : baseUrl + '/TasiaWebDav/Api' + path;
+        options.headers = { ...getAuthHeaders(), ...(options.headers || {}) };
+        const r = await fetch(url, options);
+        if (r.status === 401) {
+            const el = document.getElementById('globalMsg') || document.getElementById('connMsg');
+            if (el) { el.textContent = 'Session expired. Please log in to Jellyfin again.'; el.className = 'msg error'; el.style.display = 'block'; }
+            throw new Error('Unauthorized');
+        }
+        return r;
+    }
+
     async function load() {
         await loadConnections();
         await loadGlobalSettings();
@@ -182,7 +217,7 @@
     }
 
     async function loadConnections() {
-        const r = await fetch('/TasiaWebDav/Api/connections');
+        const r = await apiFetch('/connections');
         connections = await r.json();
         renderConnections();
         renderDiagnostics();
@@ -210,7 +245,7 @@
     }
 
     async function loadDiagnostics() {
-        const r = await fetch('/TasiaWebDav/Api/diagnostics');
+        const r = await apiFetch('/diagnostics');
         const diags = await r.json();
         const tbody = document.querySelector('#diagnosticsTable tbody');
         tbody.innerHTML = '';
@@ -301,7 +336,7 @@
             showMsg('connMsg', 'Name and server URL are required.', 'error');
             return;
         }
-        const r = await fetch('/TasiaWebDav/Api/connections', {
+        const r = await apiFetch('/connections', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(conn)
@@ -318,7 +353,7 @@
     async function deleteConnection() {
         if (!editingId) return;
         if (!confirm('Remove this WebDAV connection? Files on the remote server will NOT be deleted.')) return;
-        const r = await fetch('/TasiaWebDav/Api/connections/' + encodeURIComponent(editingId), { method: 'DELETE' });
+        const r = await apiFetch('/connections/' + encodeURIComponent(editingId), { method: 'DELETE' });
         if (r.ok) {
             hideConnectionForm();
             await loadConnections();
@@ -328,13 +363,13 @@
     }
 
     async function toggleConnection(id, enable) {
-        await fetch('/TasiaWebDav/Api/connections/' + encodeURIComponent(id) + '/enable?enabled=' + enable, { method: 'POST' });
+        await apiFetch('/connections/' + encodeURIComponent(id) + '/enable?enabled=' + enable, { method: 'POST' });
         await loadConnections();
     }
 
     async function testConnection(id) {
         const conn = connections.find(x => x.id === id);
-        const r = await fetch('/TasiaWebDav/Api/connections/' + encodeURIComponent(id) + '/test', { method: 'POST' });
+        const r = await apiFetch('/connections/' + encodeURIComponent(id) + '/test', { method: 'POST' });
         const j = await r.json();
         const detail = document.getElementById('testDetail');
         const card = document.getElementById('testResult');
@@ -345,7 +380,7 @@
     }
 
     async function loadGlobalSettings() {
-        const r = await fetch('/TasiaWebDav/Api/settings');
+        const r = await apiFetch('/settings');
         const s = await r.json();
         document.getElementById('cacheExpiration').value = s.cacheExpirationMinutes ?? 60;
         document.getElementById('maxTempCache').value = s.maxTempCacheSizeMB ?? 1024;
@@ -360,7 +395,7 @@
             backgroundSyncEnabled: document.getElementById('bgSync').checked,
             backgroundSyncIntervalMinutes: parseInt(document.getElementById('syncInterval').value) || 120
         };
-        const r = await fetch('/TasiaWebDav/Api/settings', {
+        const r = await apiFetch('/settings', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(s)

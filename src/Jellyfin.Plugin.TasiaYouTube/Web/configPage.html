@@ -99,9 +99,44 @@
 </div>
 
 <script>
+    // --- Jellyfin authentication helpers ---
+    function getAuthToken() {
+        const urlParams = new URLSearchParams(window.location.search);
+        const token = urlParams.get('token') || urlParams.get('access_token');
+        if (token) return token;
+        const storageKeys = ['accessToken', 'access_token', 'jellyfin_access_token', 'sessionId', 'token'];
+        for (const key of storageKeys) {
+            const val = localStorage.getItem(key) || sessionStorage.getItem(key);
+            if (val) return val;
+        }
+        return null;
+    }
+
+    function getAuthHeaders() {
+        const token = getAuthToken();
+        const headers = {};
+        if (token) {
+            headers['Authorization'] = 'MediaBrowser Token="' + token + '"';
+        }
+        return headers;
+    }
+
+    async function apiFetch(path, options = {}) {
+        const baseUrl = window.location.protocol + '//' + window.location.host;
+        const url = path.startsWith('http') ? path : baseUrl + '/TasiaYouTube/Api' + path;
+        options.headers = { ...getAuthHeaders(), ...(options.headers || {}) };
+        const r = await fetch(url, options);
+        if (r.status === 401) {
+            const el = document.getElementById('settingsMsg') || document.getElementById('apiMsg');
+            if (el) { el.textContent = 'Session expired. Please log in to Jellyfin again.'; el.className = 'msg error'; el.style.display = 'block'; }
+            throw new Error('Unauthorized');
+        }
+        return r;
+    }
+
     async function load() {
         try {
-            const r = await fetch('/TasiaYouTube/Api/config');
+            const r = await apiFetch('/config');
             const j = await r.json();
             document.getElementById('apiKey').placeholder = j.hasApiKey ? '(API key configured)' : 'YouTube Data API v3 key';
         } catch (e) {}
@@ -114,7 +149,7 @@
             searchRateLimitPerMinute: parseInt(document.getElementById('rateLimit').value) || 30,
             userHistoryEnabledByDefault: document.getElementById('historyDefault').checked
         };
-        const r = await fetch('/TasiaYouTube/Api/settings', {
+        const r = await apiFetch('/settings', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(settings)
@@ -131,7 +166,7 @@
             clientId: document.getElementById('clientId').value,
             clientSecret: document.getElementById('clientSecret').value
         };
-        const r = await fetch('/TasiaYouTube/Api/apiconfig', {
+        const r = await apiFetch('/apiconfig', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(config)
@@ -143,7 +178,7 @@
     }
 
     async function testApiConnection() {
-        const r = await fetch('/TasiaYouTube/Api/test', { method: 'POST' });
+        const r = await apiFetch('/test', { method: 'POST' });
         const j = await r.json();
         const detail = document.getElementById('testDetail');
         const card = document.getElementById('testResult');

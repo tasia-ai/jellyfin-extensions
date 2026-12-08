@@ -12,6 +12,7 @@ using MediaBrowser.Common.Plugins;
 using MediaBrowser.Controller;
 using MediaBrowser.Controller.Library;
 using MediaBrowser.Controller.Plugins;
+using MediaBrowser.Controller.Session;
 using MediaBrowser.Model.Plugins;
 using MediaBrowser.Model.Serialization;
 using Microsoft.AspNetCore.Mvc.ApplicationParts;
@@ -88,9 +89,13 @@ public class Plugin : BasePlugin<PluginConfiguration>, IHasWebPages, IPluginServ
     {
         _connectionManager = new ConnectionManager(this);
         _libraryScanner = new LibraryScanner(this, _connectionManager);
-        _authorization = new WebDavAuthorization(_connectionManager);
+
+        // Resolve ISessionManager from the host's service provider for token validation fallback.
+        var sessionManager = applicationHost.ServiceProvider.GetService<ISessionManager>();
+
+        _authorization = new WebDavAuthorization(_connectionManager, sessionManager);
         _streamingController = new WebDavStreamingController(_connectionManager, _libraryScanner, _authorization);
-        _apiController = new WebDavApiController(this, _connectionManager, _libraryScanner);
+        _apiController = new WebDavApiController(this, _connectionManager, _libraryScanner, _authorization, sessionManager);
         _mediaSourceProvider = new WebDavMediaSourceProvider(this, _connectionManager, _libraryScanner);
 
         // Register plugin assembly as MVC application part so plugin controllers are discovered.

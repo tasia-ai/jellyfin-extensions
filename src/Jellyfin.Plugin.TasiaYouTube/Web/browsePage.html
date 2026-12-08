@@ -110,6 +110,55 @@
     </div>
 
     <script>
+        // --- Jellyfin authentication helpers ---
+        function getAuthToken() {
+            const urlParams = new URLSearchParams(window.location.search);
+            const token = urlParams.get('token') || urlParams.get('access_token');
+            if (token) return token;
+            const storageKeys = ['accessToken', 'access_token', 'jellyfin_access_token', 'sessionId', 'token'];
+            for (const key of storageKeys) {
+                const val = localStorage.getItem(key) || sessionStorage.getItem(key);
+                if (val) return val;
+            }
+            return null;
+        }
+
+        function getAuthHeaders() {
+            const token = getAuthToken();
+            const headers = {};
+            if (token) {
+                headers['Authorization'] = 'MediaBrowser Token="' + token + '"';
+            }
+            return headers;
+        }
+
+        async function apiFetch(path, options = {}) {
+            const baseUrl = window.location.protocol + '//' + window.location.host;
+            const url = path.startsWith('http') ? path : baseUrl + '/TasiaYouTube/Api' + path;
+            options.headers = { ...getAuthHeaders(), ...(options.headers || {}) };
+            const r = await fetch(url, options);
+            if (r.status === 401) {
+                showError('Session expired. Please log in to Jellyfin again.');
+                return null;
+            }
+            return r;
+        }
+
+        async function get(path) {
+            const r = await apiFetch(path);
+            if (!r) throw new Error('Unauthorized');
+            if (!r.ok) throw new Error('API error: ' + r.status);
+            return await r.json();
+        }
+
+        async function post(path, body = null) {
+            const opts = { method: 'POST' };
+            if (body) { opts.headers = { 'Content-Type': 'application/json' }; opts.body = JSON.stringify(body); }
+            const r = await apiFetch(path, opts);
+            if (!r) throw new Error('Unauthorized');
+            return await r.json();
+        }
+
         let currentTab = 'search';
         let currentQuery = '';
         let nextPageToken = null;
@@ -305,7 +354,7 @@
                 if (btn.classList.contains('active')) {
                     await post('/favorites/' + encodeURIComponent(videoId) + '', null);
                     // DELETE
-                    const r = await fetch('/TasiaYouTube/Api/favorites/' + encodeURIComponent(videoId), { method: 'DELETE' });
+                    const r = await apiFetch('/favorites/' + encodeURIComponent(videoId), { method: 'DELETE' });
                     btn.classList.remove('active');
                 } else {
                     await post('/favorites/' + encodeURIComponent(videoId));
@@ -357,7 +406,7 @@
 
         async function clearHistory() {
             if (!confirm('Clear search history?')) return;
-            await fetch('/TasiaYouTube/Api/history/search', { method: 'DELETE' });
+            await apiFetch('/history/search', { method: 'DELETE' });
             loadHistory();
         }
 
