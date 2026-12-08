@@ -1,0 +1,372 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Tasia YouTube Browser</title>
+    <style>
+        * { box-sizing: border-box; }
+        body { font-family: Segoe UI, Tahoma, Geneva, Verdana, sans-serif; margin: 0; background: #0f0f0f; color: #eee; }
+        .header { background: #1a1a1a; border-bottom: 1px solid #333; padding: 12px 20px; display: flex; align-items: center; gap: 12px; position: sticky; top: 0; z-index: 100; }
+        .logo { font-weight: bold; color: #ff0000; font-size: 1.2em; }
+        .search-bar { flex: 1; max-width: 600px; }
+        input[type=search] { width: 100%; padding: 10px 14px; border: 1px solid #444; border-radius: 24px; background: #252525; color: #eee; font-size: 0.95em; outline: none; }
+        input[type=search]:focus { border-color: #ff0000; }
+        .nav-tabs { display: flex; gap: 8px; margin-top: 16px; padding: 0 20px; overflow-x: auto; }
+        .tab { padding: 8px 16px; border: 1px solid #444; background: #252525; color: #bbb; border-radius: 20px; cursor: pointer; font-size: 0.9em; white-space: nowrap; }
+        .tab.active { background: #ff0000; color: #fff; border-color: #ff0000; }
+        .tab:hover { border-color: #666; color: #fff; }
+        .container { padding: 20px; max-width: 1400px; margin: 0 auto; }
+        .results-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 20px; margin-top: 20px; }
+        .card { background: #1a1a1a; border: 1px solid #333; border-radius: 8px; overflow: hidden; cursor: pointer; transition: transform 0.1s; }
+        .card:hover { transform: translateY(-2px); border-color: #ff0000; }
+        .thumbnail { position: relative; width: 100%; height: 135px; background: #252525; overflow: hidden; }
+        .thumbnail img { width: 100%; height: 100%; object-fit: cover; display: block; }
+        .duration { position: absolute; bottom: 6px; right: 6px; background: rgba(0,0,0,0.7); color: #fff; padding: 2px 6px; border-radius: 4px; font-size: 0.75em; font-weight: bold; }
+        .live-badge { position: absolute; top: 6px; left: 6px; background: #ff0000; color: #fff; padding: 2px 6px; border-radius: 4px; font-size: 0.75em; font-weight: bold; }
+        .card-info { padding: 12px; }
+        .card-title { font-size: 1em; font-weight: 600; margin-bottom: 6px; line-height: 1.25; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+        .card-channel { font-size: 0.85em; color: #aaa; margin-bottom: 4px; }
+        .card-meta { font-size: 0.8em; color: #888; display: flex; gap: 8px; flex-wrap: wrap; }
+        .empty { text-align: center; padding: 40px; color: #888; }
+        .pagination { display: flex; justify-content: center; gap: 8px; margin-top: 24px; }
+        .page-btn { padding: 6px 12px; border: 1px solid #444; background: #252525; color: #eee; border-radius: 4px; cursor: pointer; }
+        .page-btn:hover { border-color: #ff0000; }
+        .page-btn.disabled { opacity: 0.4; cursor: not-allowed; }
+        .msg { margin: 12px 0; padding: 10px; border-radius: 6px; font-size: 0.9em; display: none; }
+        .msg.error { background: #5a2d2d; border: 1px solid #8a2d2d; color: #f4a; }
+        .msg.info { background: #2d4a5a; border: 1px solid #2d6a8a; color: #aaf; }
+        .video-player { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: #000; z-index: 1000; display: none; flex-direction: column; }
+        .player-close { position: absolute; top: 12px; right: 12px; z-index: 1001; background: #ff0000; color: #fff; border: none; padding: 10px 16px; border-radius: 4px; cursor: pointer; font-size: 1em; }
+        .player-content { flex: 1; display: flex; align-items: center; justify-content: center; padding: 20px; }
+        iframe.youtube-player { width: 100%; height: 100%; max-width: 1280px; max-height: 720px; border: none; }
+        .external-btn { background: #333; color: #eee; border: 1px solid #555; padding: 8px 14px; border-radius: 4px; cursor: pointer; font-size: 0.9em; margin-top: 12px; }
+        .external-btn:hover { border-color: #ff0000; }
+        .favorite-btn { position: absolute; top: 6px; right: 6px; background: rgba(0,0,0,0.7); color: #ff0000; border: none; width: 28px; height: 28px; border-radius: 50%; cursor: pointer; font-size: 1.2em; display: flex; align-items: center; justify-content: center; }
+        .favorite-btn.active { color: #ff6b6b; }
+        @media (max-width: 768px) {
+            .header { flex-direction: column; align-items: stretch; gap: 8px; padding: 12px; }
+            .search-bar { max-width: none; }
+            .results-grid { grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 12px; }
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <div class="logo">▶ YouTube</div>
+        <div class="search-bar">
+            <input type="search" id="searchInput" placeholder="Search YouTube..." />
+        </div>
+    </div>
+
+    <div class="nav-tabs">
+        <div class="tab active" onclick="setTab('search')">Search</div>
+        <div class="tab" onclick="setTab('favorites')">Favorites</div>
+        <div class="tab" onclick="setTab('bookmarks')">Bookmarks</div>
+        <div class="tab" onclick="setTab('recent')">Recent</div>
+        <div class="tab" onclick="setTab('history')">Search History</div>
+    </div>
+
+    <div class="container">
+        <div id="errorMsg" class="msg error"></div>
+        <div id="infoMsg" class="msg info"></div>
+
+        <div id="searchSection">
+            <div class="results-grid" id="searchResults"></div>
+            <div class="pagination">
+                <button class="page-btn" id="prevBtn" onclick="prevPage()">← Prev</button>
+                <span id="pageInfo" style="padding: 6px 12px; color: #888;">Page 1</span>
+                <button class="page-btn" id="nextBtn" onclick="nextPage()">Next →</button>
+            </div>
+        </div>
+
+        <div id="favoritesSection" style="display:none">
+            <div class="results-grid" id="favoritesResults"></div>
+        </div>
+
+        <div id="bookmarksSection" style="display:none">
+            <div class="results-grid" id="bookmarksResults"></div>
+        </div>
+
+        <div id="recentSection" style="display:none">
+            <div class="results-grid" id="recentResults"></div>
+        </div>
+
+        <div id="historySection" style="display:none">
+            <div class="results-grid" id="historyResults"></div>
+            <button class="page-btn" onclick="clearHistory()">Clear History</button>
+            <label style="margin-left:12px"><input type="checkbox" id="historyToggle" checked /> History enabled</label>
+        </div>
+    </div>
+
+    <div class="video-player" id="videoPlayer">
+        <button class="player-close" onclick="closePlayer()">✕</button>
+        <div class="player-content">
+            <iframe class="youtube-player" id="playerFrame" src="" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen" allowfullscreen></iframe>
+        </div>
+        <div style="padding: 12px; text-align: center; border-top: 1px solid #333;">
+            <button class="external-btn" onclick="openExternal()">Open on YouTube.com</button>
+        </div>
+    </div>
+
+    <script>
+        let currentTab = 'search';
+        let currentQuery = '';
+        let nextPageToken = null;
+        let prevPageToken = null;
+        let currentVideoId = null;
+
+        const searchInput = document.getElementById('searchInput');
+        const resultsEl = document.getElementById('searchResults');
+        const errorEl = document.getElementById('errorMsg');
+        const infoEl = document.getElementById('infoMsg');
+        const player = document.getElementById('videoPlayer');
+        const playerFrame = document.getElementById('playerFrame');
+
+        async function get(path) {
+            const r = await fetch('/TasiaYouTube/Api' + path);
+            if (!r.ok) throw new Error('API error: ' + r.status);
+            return await r.json();
+        }
+
+        async function post(path, body = null) {
+            const opts = { method: 'POST' };
+            if (body) { opts.headers = { 'Content-Type': 'application/json' }; opts.body = JSON.stringify(body); }
+            const r = await fetch('/TasiaYouTube/Api' + path, opts);
+            return await r.json();
+        }
+
+        function showError(msg) { errorEl.textContent = msg; errorEl.style.display = 'block'; infoEl.style.display = 'none'; }
+        function showInfo(msg) { infoEl.textContent = msg; infoEl.style.display = 'block'; errorEl.style.display = 'none'; }
+        function hideMessages() { errorEl.style.display = 'none'; infoEl.style.display = 'none'; }
+
+        function setTab(tab) {
+            currentTab = tab;
+            document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+            event.target.classList.add('active');
+            document.querySelectorAll('[id$="Section"]').forEach(s => s.style.display = 'none');
+            document.getElementById(tab + 'Section').style.display = 'block';
+            loadTabContent(tab);
+        }
+
+        async function loadTabContent(tab) {
+            hideMessages();
+            switch (tab) {
+                case 'search': break;
+                case 'favorites': await loadFavorites(); break;
+                case 'bookmarks': await loadBookmarks(); break;
+                case 'recent': await loadRecent(); break;
+                case 'history': await loadHistory(); break;
+            }
+        }
+
+        async function loadFavorites() {
+            const ids = await get('/favorites');
+            await renderVideoIds(ids, 'favoritesResults');
+        }
+
+        async function loadBookmarks() {
+            const ids = await get('/bookmarks');
+            await renderVideoIds(ids, 'bookmarksResults');
+        }
+
+        async function loadRecent() {
+            const ids = await get('/history/recent');
+            await renderVideoIds(ids, 'recentResults');
+        }
+
+        async function loadHistory() {
+            const items = await get('/history/search');
+            const el = document.getElementById('historyResults');
+            el.innerHTML = '';
+            if (items.length === 0) { el.innerHTML = '<div class="empty">No search history.</div>'; return; }
+            for (const q of items) {
+                const btn = document.createElement('div');
+                btn.className = 'card';
+                btn.innerHTML = '<div class="card-info"><div class="card-title">🔍 ' + escapeHtml(q) + '</div></div>';
+                btn.onclick = () => { searchInput.value = q; doSearch(q); };
+                el.appendChild(btn);
+            }
+        }
+
+        async function renderVideoIds(ids, elementId) {
+            const el = document.getElementById(elementId);
+            el.innerHTML = '';
+            if (ids.length === 0) { el.innerHTML = '<div class="empty">No items.</div>'; return; }
+            for (const id of ids) {
+                try {
+                    const video = await get('/video/' + encodeURIComponent(id));
+                    renderCard(video, el);
+                } catch (e) {}
+            }
+        }
+
+        async function doSearch(query, pageToken = null) {
+            hideMessages();
+            currentQuery = query;
+            const maxResults = 25;
+            const url = '/search?q=' + encodeURIComponent(query) +
+                '&maxResults=' + maxResults +
+                (pageToken ? '&pageToken=' + encodeURIComponent(pageToken) : '');
+
+            try {
+                const result = await get(url);
+                nextPageToken = result.nextPageToken || null;
+                prevPageToken = result.prevPageToken || null;
+                updatePagination();
+
+                resultsEl.innerHTML = '';
+                if (result.videos.length === 0 && result.channels.length === 0 && result.playlists.length === 0) {
+                    resultsEl.innerHTML = '<div class="empty">No results found.</div>';
+                    return;
+                }
+
+                for (const v of result.videos) renderCard(v, resultsEl);
+                for (const c of result.channels) renderChannel(c, resultsEl);
+                for (const p of result.playlists) renderPlaylist(p, resultsEl);
+            } catch (e) {
+                showError(e.message);
+            }
+        }
+
+        searchInput.addEventListener('keypress', async (e) => {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                doSearch(searchInput.value.trim());
+            }
+        });
+
+        function renderCard(video, container) {
+            const card = document.createElement('div');
+            card.className = 'card';
+            const isFav = false; // will be updated
+            card.innerHTML = `
+                <div class="thumbnail">
+                    <img src="${escapeHtml(video.thumbnailUrl || '')}" alt="${escapeHtml(video.title)}" loading="lazy" />
+                    <div class="duration">${escapeHtml(video.duration || '')}</div>
+                    ${video.isLive ? '<div class="live-badge">LIVE</div>' : ''}
+                    <button class="favorite-btn" data-id="${escapeHtml(video.videoId)}">★</button>
+                </div>
+                <div class="card-info">
+                    <div class="card-title">${escapeHtml(video.title)}</div>
+                    <div class="card-channel">${escapeHtml(video.channelTitle || '')}</div>
+                    <div class="card-meta">${escapeHtml(video.viewCount ? video.viewCount.toLocaleString() : '0')} views</div>
+                </div>
+            `;
+            card.onclick = (ev) => {
+                if (!ev.target.classList.contains('favorite-btn')) openVideo(video.videoId, video.title);
+            };
+            card.querySelector('.favorite-btn').onclick = (ev) => {
+                ev.stopPropagation();
+                toggleFavorite(video.videoId, card.querySelector('.favorite-btn'));
+            };
+            container.appendChild(card);
+        }
+
+        function renderChannel(channel, container) {
+            const card = document.createElement('div');
+            card.className = 'card';
+            card.innerHTML = `
+                <div class="thumbnail" style="height:135px;">
+                    <img src="${escapeHtml(channel.thumbnailUrl || '')}" alt="${escapeHtml(channel.title)}" loading="lazy" />
+                </div>
+                <div class="card-info">
+                    <div class="card-title">${escapeHtml(channel.title)}</div>
+                    <div class="card-channel">Channel · ${channel.subscriberCount ? channel.subscriberCount.toLocaleString() : '0'} subscribers</div>
+                    <div class="card-meta">${escapeHtml(channel.videoCount ? channel.videoCount.toLocaleString() : '0')} videos</div>
+                </div>
+            `;
+            card.onclick = () => {
+                // Navigate to channel uploads
+                searchInput.value = '';
+                // For now, just search for the channel
+            };
+            container.appendChild(card);
+        }
+
+        function renderPlaylist(playlist, container) {
+            const card = document.createElement('div');
+            card.className = 'card';
+            card.innerHTML = `
+                <div class="thumbnail" style="height:135px;">
+                    <img src="${escapeHtml(playlist.thumbnailUrl || '')}" alt="${escapeHtml(playlist.title)}" loading="lazy" />
+                </div>
+                <div class="card-info">
+                    <div class="card-title">${escapeHtml(playlist.title)}</div>
+                    <div class="card-channel">${escapeHtml(playlist.channelTitle || '')}</div>
+                    <div class="card-meta">${playlist.itemCount ? playlist.itemCount : 0} videos</div>
+                </div>
+            `;
+            container.appendChild(card);
+        }
+
+        async function toggleFavorite(videoId, btn) {
+            try {
+                if (btn.classList.contains('active')) {
+                    await post('/favorites/' + encodeURIComponent(videoId) + '', null);
+                    // DELETE
+                    const r = await fetch('/TasiaYouTube/Api/favorites/' + encodeURIComponent(videoId), { method: 'DELETE' });
+                    btn.classList.remove('active');
+                } else {
+                    await post('/favorites/' + encodeURIComponent(videoId));
+                    btn.classList.add('active');
+                }
+            } catch (e) { showError(e.message); }
+        }
+
+        async function openVideo(videoId, title) {
+            currentVideoId = videoId;
+            // Check embeddability first
+            try {
+                const video = await get('/video/' + encodeURIComponent(videoId));
+                if (video.isEmbeddable === false) {
+                    if (!confirm('This video cannot be embedded. Open on YouTube.com instead?')) return;
+                    openExternal();
+                    return;
+                }
+            } catch (e) {}
+
+            player.style.display = 'flex';
+            playerFrame.src = 'https://www.youtube.com/embed/' + encodeURIComponent(videoId) + '?rel=0';
+            document.body.style.overflow = 'hidden';
+        }
+
+        function closePlayer() {
+            player.style.display = 'none';
+            playerFrame.src = '';
+            document.body.style.overflow = '';
+        }
+
+        function openExternal() {
+            if (currentVideoId) {
+                window.open('https://www.youtube.com/watch?v=' + encodeURIComponent(currentVideoId), '_blank');
+            }
+        }
+
+        function prevPage() {
+            if (prevPageToken) doSearch(currentQuery, prevPageToken);
+        }
+        function nextPage() {
+            if (nextPageToken) doSearch(currentQuery, nextPageToken);
+        }
+        function updatePagination() {
+            document.getElementById('prevBtn').disabled = !prevPageToken;
+            document.getElementById('nextBtn').disabled = !nextPageToken;
+            document.getElementById('pageInfo').textContent = 'Results';
+        }
+
+        async function clearHistory() {
+            if (!confirm('Clear search history?')) return;
+            await fetch('/TasiaYouTube/Api/history/search', { method: 'DELETE' });
+            loadHistory();
+        }
+
+        document.getElementById('historyToggle').addEventListener('change', async (e) => {
+            await post('/history/enabled', e.target.checked);
+        });
+
+        // Initialize
+        setTab('search');
+    </script>
+</body>
+</html>

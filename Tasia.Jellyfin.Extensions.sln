@@ -1,0 +1,57 @@
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.0.32112.285
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{2150E333-8FDC-42A3-9474-1A4C52D3EA07}") = "src", "src", "{9A1B2C3D-4E5F-6A7B-8C9D-0E1F2A3B4C5D}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A4C52D3EA07}") = "tests", "tests", "{9A1B2C3D-4E5F-6A7B-8C9D-0E1F2A3B4C5E}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A4C52D3EA07}") = "Tasia.Jellyfin.Plugin.TasiaWebDav", "src\Jellyfin.Plugin.TasiaWebDav\Jellyfin.Plugin.TasiaWebDav.csproj", "{5F637190-C5BB-4391-9CD7-37DC53F2335D}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A4C52D3EA07}") = "Tasia.Jellyfin.Plugin.TasiaYouTube", "src\Jellyfin.Plugin.TasiaYouTube\Jellyfin.Plugin.TasiaYouTube.csproj", "{E4B3653F-ABF2-4345-80D5-409EF67383FD}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A4C52D3EA07}") = "TasiaWebDav.Tests", "tests\TasiaWebDav.Tests\TasiaWebDav.Tests.csproj", "{A1111111-1111-1111-1111-111111111111}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A4C52D3EA07}") = "TasiaYouTube.Tests", "tests\TasiaYouTube.Tests\TasiaYouTube.Tests.csproj", "{B2222222-2222-2222-2222-222222222222}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A4C52D3EA07}") = "Tasia.Integration.Tests", "tests\Integration.Tests\Tasia.Integration.Tests.csproj", "{C3333333-3333-3333-3333-333333333333}"
+EndProject
+Global
+	GlobalSection(SharedMSBuildProjectFiles) = preSolution
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{5F637190-C5BB-4391-9CD7-37DC53F2335D}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{5F637190-C5BB-4391-9CD7-37DC53F2335D}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{5F637190-C5BB-4391-9CD7-37DC53F2335D}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{5F637190-C5BB-4391-9CD7-37DC53F2335D}.Release|Any CPU.Build.0 = Release|Any CPU
+		{E4B3653F-ABF2-4345-80D5-409EF67383FD}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{E4B3653F-ABF2-4345-80D5-409EF67383FD}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{E4B3653F-ABF2-4345-80D5-409EF67383FD}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{E4B3653F-ABF2-4345-80D5-409EF67383FD}.Release|Any CPU.Build.0 = Release|Any CPU
+		{A1111111-1111-1111-1111-111111111111}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{A1111111-1111-1111-1111-111111111111}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{A1111111-1111-1111-1111-111111111111}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{A1111111-1111-1111-1111-111111111111}.Release|Any CPU.Build.0 = Release|Any CPU
+		{B2222222-2222-2222-2222-222222222222}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{B2222222-2222-2222-2222-222222222222}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{B2222222-2222-2222-2222-222222222222}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{B2222222-2222-2222-2222-222222222222}.Release|Any CPU.Build.0 = Release|Any CPU
+		{C3333333-3333-3333-3333-333333333333}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{C3333333-3333-3333-3333-333333333333}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{C3333333-3333-3333-3333-333333333333}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{C3333333-3333-3333-3333-333333333333}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(NestedProjects) = preSolution
+		{5F637190-C5BB-4391-9CD7-37DC53F2335D} = {9A1B2C3D-4E5F-6A7B-8C9D-0E1F2A3B4C5D}
+		{E4B3653F-ABF2-4345-80D5-409EF67383FD} = {9A1B2C3D-4E5F-6A7B-8C9D-0E1F2A3B4C5D}
+		{A1111111-1111-1111-1111-111111111111} = {9A1B2C3D-4E5F-6A7B-8C9D-0E1F2A3B4C5E}
+		{B2222222-2222-2222-2222-222222222222} = {9A1B2C3D-4E5F-6A7B-8C9D-0E1F2A3B4C5E}
+		{C3333333-3333-3333-3333-333333333333} = {9A1B2C3D-4E5F-6A7B-8C9D-0E1F2A3B4C5E}
+	EndGlobalSection
+	GlobalSection(ExtensibilityGlobals) = postSolution
+		SolutionGuid = {1A2B3C4D-5E6F-7A8B-9C0D-1E2F3A4B5C6D}
+	EndGlobalSection
+EndGlobal

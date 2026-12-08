@@ -1,0 +1,152 @@
+using System;
+using System.Collections.Generic;
+using System.Xml.Serialization;
+using MediaBrowser.Model.Plugins;
+
+namespace Jellyfin.Plugin.TasiaWebDav.Configuration;
+
+/// <summary>
+/// Authentication types supported by a WebDAV connection.
+/// </summary>
+public enum AuthType
+{
+    None = 0,
+    Basic = 1,
+    Digest = 2,
+}
+
+/// <summary>
+/// Represents a single configured WebDAV connection.
+/// </summary>
+public class WebDavConnection
+{
+    /// <summary>
+    /// Gets or sets the unique identifier of the connection.
+    /// </summary>
+    public Guid Id { get; set; } = Guid.NewGuid();
+
+    /// <summary>
+    /// Gets or sets the display name of the connection.
+    /// </summary>
+    public string Name { get; set; } = string.Empty;
+
+    /// <summary>
+    /// Gets or sets the WebDAV server URL (scheme + host).
+    /// </summary>
+    public string ServerUrl { get; set; } = string.Empty;
+
+    /// <summary>
+    /// Gets or sets the server port.
+    /// </summary>
+    public int Port { get; set; } = 443;
+
+    /// <summary>
+    /// Gets or sets a value indicating whether to use HTTPS.
+    /// </summary>
+    public bool UseHttps { get; set; } = true;
+
+    /// <summary>
+    /// Gets or sets the username for authentication.
+    /// </summary>
+    public string Username { get; set; } = string.Empty;
+
+    /// <summary>
+    /// Gets or sets the encrypted password for authentication.
+    /// </summary>
+    public string? EncryptedPassword { get; set; }
+
+    /// <summary>
+    /// Gets or sets the authentication type.
+    /// </summary>
+    public AuthType AuthenticationType { get; set; } = AuthType.None;
+
+    /// <summary>
+    /// Gets or sets the remote base directory path.
+    /// </summary>
+    public string RemotePath { get; set; } = "/";
+
+    /// <summary>
+    /// Gets or sets custom HTTP headers (JSON serialized).
+    /// </summary>
+    public string? CustomHeadersJson { get; set; }
+
+    /// <summary>
+    /// Gets or sets the bearer token for token authentication.
+    /// </summary>
+    public string? EncryptedBearerToken { get; set; }
+
+    /// <summary>
+    /// Gets or sets the connection timeout in seconds.
+    /// </summary>
+    public int ConnectionTimeoutSeconds { get; set; } = 30;
+
+    /// <summary>
+    /// Gets or sets the maximum number of retry attempts.
+    /// </summary>
+    public int MaxRetryAttempts { get; set; } = 3;
+
+    /// <summary>
+    /// Gets or sets a value indicating whether the connection is enabled.
+    /// </summary>
+    public bool IsEnabled { get; set; } = true;
+
+    /// <summary>
+    /// Gets or sets the last connection test result.
+    /// </summary>
+    public string? LastTestStatus { get; set; }
+
+    /// <summary>
+    /// Gets or sets the last connection test timestamp.
+    /// </summary>
+    public DateTime? LastTestedAt { get; set; }
+
+    /// <summary>
+    /// Gets or sets the last connection test error message.
+    /// </summary>
+    public string? LastTestError { get; set; }
+
+    /// <summary>
+    /// Gets the effective server URL including scheme and port.
+    /// </summary>
+    [XmlIgnore]
+    public string EffectiveUrl
+    {
+        get
+        {
+            var scheme = UseHttps ? "https" : "http";
+            var portPart = Port == (UseHttps ? 443 : 80) ? string.Empty : $":{Port}";
+            return $"{scheme}://{ServerUrl}{portPart}";
+        }
+    }
+}
+
+/// <summary>
+/// Plugin configuration for Tasia WebDAV.
+/// </summary>
+public class PluginConfiguration : BasePluginConfiguration
+{
+    /// <summary>
+    /// Gets or sets the list of configured WebDAV connections.
+    /// </summary>
+    public List<WebDavConnection> Connections { get; set; } = new();
+
+    /// <summary>
+    /// Gets or sets the global cache expiration in minutes.
+    /// </summary>
+    public int CacheExpirationMinutes { get; set; } = 60;
+
+    /// <summary>
+    /// Gets or sets the maximum temporary cache size in MB.
+    /// </summary>
+    public int MaxTempCacheSizeMB { get; set; } = 1024;
+
+    /// <summary>
+    /// Gets or sets a value indicating whether background synchronization is enabled.
+    /// </summary>
+    public bool BackgroundSyncEnabled { get; set; } = true;
+
+    /// <summary>
+    /// Gets or sets the background sync interval in minutes.
+    /// </summary>
+    public int BackgroundSyncIntervalMinutes { get; set; } = 120;
+}

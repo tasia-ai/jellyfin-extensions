@@ -1,0 +1,35 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <RootNamespace>Jellyfin.Plugin.TasiaYouTube</RootNamespace>
+    <AssemblyName>Jellyfin.Plugin.TasiaYouTube</AssemblyName>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <Nullable>enable</Nullable>
+    <Description>Tasia YouTube Browser - YouTube media discovery and browsing plugin for Jellyfin</Description>
+    <PackageId>Jellyfin.Plugin.TasiaYouTube</PackageId>
+    <Version>1.0.0</Version>
+    <Authors>Tasia</Authors>
+    <Company>Tasia</Company>
+    <Product>Tasia YouTube Browser</Product>
+    <Copyright>Copyright 2026 Tasia</Copyright>
+    <RepositoryUrl>https://github.com/tasia-ai/jellyfin-extensions</RepositoryUrl>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Jellyfin.Controller" Version="$(JellyfinPackageVersion)">
+      <ExcludeAssets>runtime</ExcludeAssets>
+    </PackageReference>
+    <PackageReference Include="Jellyfin.Model" Version="$(JellyfinPackageVersion)">
+      <ExcludeAssets>runtime</ExcludeAssets>
+    </PackageReference>
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Remove="Web\configPage.html" />
+    <EmbeddedResource Include="Web\configPage.html" />
+    <None Remove="Web\browsePage.html" />
+    <EmbeddedResource Include="Web\browsePage.html" />
+  </ItemGroup>
+
+</Project>

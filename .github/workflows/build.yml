@@ -1,0 +1,75 @@
+name: Build Tasia Jellyfin Extensions
+
+on:
+  push:
+    branches: [ master ]
+  pull_request:
+    branches: [ master ]
+  release:
+    types: [ published ]
+
+env:
+  DOTNET_VERSION: '8.0.x'
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    
+    steps:
+    - name: Checkout repository
+      uses: actions/checkout@v4
+
+    - name: Setup .NET SDK
+      uses: actions/setup-dotnet@v4
+      with:
+        dotnet-version: ${{ env.DOTNET_VERSION }}
+
+    - name: Restore dependencies
+      run: dotnet restore Tasia.Jellyfin.Extensions.sln
+
+    - name: Build WebDAV plugin
+      run: dotnet build src/Jellyfin.Plugin.TasiaWebDav/Jellyfin.Plugin.TasiaWebDav.csproj -c Release --no-restore
+
+    - name: Build YouTube plugin
+      run: dotnet build src/Jellyfin.Plugin.TasiaYouTube/Jellyfin.Plugin.TasiaYouTube.csproj -c Release --no-restore
+
+    - name: Run tests
+      run: dotnet test Tasia.Jellyfin.Extensions.sln -c Release --no-build --verbosity normal
+
+    - name: Publish WebDAV plugin
+      run: dotnet publish src/Jellyfin.Plugin.TasiaWebDav/Jellyfin.Plugin.TasiaWebDav.csproj -c Release --no-build -o ./publish/webdav
+
+    - name: Publish YouTube plugin
+      run: dotnet publish src/Jellyfin.Plugin.TasiaYouTube/Jellyfin.Plugin.TasiaYouTube.csproj -c Release --no-build -o ./publish/youtube
+
+    - name: Create WebDAV ZIP package
+      run: |
+        cd ./publish/webdav
+        zip -r ../../repository/Tasia.WebDav.1.0.0.zip .
+
+    - name: Create YouTube ZIP package
+      run: |
+        cd ./publish/youtube
+        zip -r ../../repository/Tasia.YouTube.1.0.0.zip .
+
+    - name: Compute checksums
+      run: |
+        echo "WEBDAV_MD5=$(md5sum repository/Tasia.WebDav.1.0.0.zip | awk '{print $1}')" >> $GITHUB_ENV
+        echo "YOUTUBE_MD5=$(md5sum repository/Tasia.YouTube.1.0.0.zip | awk '{print $1}')" >> $GITHUB_ENV
+
+    - name: Upload artifacts
+      uses: actions/upload-artifact@v4
+      with:
+        name: tasia-extensions-packages
+        path: |
+          repository/Tasia.WebDav.1.0.0.zip
+          repository/Tasia.YouTube.1.0.0.zip
+
+    - name: Create GitHub release
+      if: startsWith(github.ref, 'refs/tags/')
+      uses: softprops/action-gh-release@v2
+      with:
+        files: |
+          repository/Tasia.WebDav.1.0.0.zip
+          repository/Tasia.YouTube.1.0.0.zip
+        generate_release_notes: true

@@ -1,0 +1,403 @@
+<?xml version="1.0"?>
+<doc>
+    <assembly>
+        <name>Jellyfin.Plugin.TasiaYouTube</name>
+    </assembly>
+    <members>
+        <member name="T:Jellyfin.Plugin.TasiaYouTube.Configuration.CredentialProtector">
+            <summary>
+            Protects sensitive YouTube API credentials at rest using AES-256-GCM.
+            </summary>
+        </member>
+        <member name="T:Jellyfin.Plugin.TasiaYouTube.Configuration.PluginConfiguration">
+            <summary>
+            Plugin configuration for Tasia YouTube Browser.
+            </summary>
+        </member>
+        <member name="P:Jellyfin.Plugin.TasiaYouTube.Configuration.PluginConfiguration.ApiKey">
+            <summary>
+            Gets or sets the YouTube Data API v3 key.
+            </summary>
+        </member>
+        <member name="P:Jellyfin.Plugin.TasiaYouTube.Configuration.PluginConfiguration.ClientId">
+            <summary>
+            Gets or sets the YouTube Data API v3 client ID (for OAuth).
+            </summary>
+        </member>
+        <member name="P:Jellyfin.Plugin.TasiaYouTube.Configuration.PluginConfiguration.ClientSecret">
+            <summary>
+            Gets or sets the YouTube Data API v3 client secret (for OAuth).
+            </summary>
+        </member>
+        <member name="P:Jellyfin.Plugin.TasiaYouTube.Configuration.PluginConfiguration.IsEnabled">
+            <summary>
+            Gets or sets a value indicating whether the plugin is enabled.
+            </summary>
+        </member>
+        <member name="P:Jellyfin.Plugin.TasiaYouTube.Configuration.PluginConfiguration.MetadataCacheExpirationMinutes">
+            <summary>
+            Gets or sets the metadata cache expiration in minutes.
+            </summary>
+        </member>
+        <member name="P:Jellyfin.Plugin.TasiaYouTube.Configuration.PluginConfiguration.SearchRateLimitPerMinute">
+            <summary>
+            Gets or sets the search rate limit (requests per minute per user).
+            </summary>
+        </member>
+        <member name="P:Jellyfin.Plugin.TasiaYouTube.Configuration.PluginConfiguration.UserHistoryEnabledByDefault">
+            <summary>
+            Gets or sets a value indicating whether user history is enabled by default.
+            </summary>
+        </member>
+        <member name="P:Jellyfin.Plugin.TasiaYouTube.Configuration.PluginConfiguration.AllowedUserIds">
+            <summary>
+            Gets or sets the list of user IDs allowed to use YouTube browsing.
+            Empty means all authenticated users.
+            </summary>
+        </member>
+        <member name="T:Jellyfin.Plugin.TasiaYouTube.Controllers.YouTubeApiController">
+            <summary>
+            JSON API for the Tasia YouTube Browser web interface.
+            </summary>
+        </member>
+        <member name="M:Jellyfin.Plugin.TasiaYouTube.Controllers.YouTubeApiController.TestConnection">
+            <summary>
+            Tests the YouTube API connection (admin only).
+            </summary>
+        </member>
+        <member name="M:Jellyfin.Plugin.TasiaYouTube.Controllers.YouTubeApiController.Search(System.String,System.Int32,System.String)">
+            <summary>
+            Searches YouTube for videos, channels, and playlists.
+            </summary>
+        </member>
+        <member name="M:Jellyfin.Plugin.TasiaYouTube.Controllers.YouTubeApiController.GetVideo(System.String)">
+            <summary>
+            Gets a single video's details.
+            </summary>
+        </member>
+        <member name="M:Jellyfin.Plugin.TasiaYouTube.Controllers.YouTubeApiController.GetChannel(System.String)">
+            <summary>
+            Gets a channel's details.
+            </summary>
+        </member>
+        <member name="M:Jellyfin.Plugin.TasiaYouTube.Controllers.YouTubeApiController.GetPlaylist(System.String,System.Int32,System.String)">
+            <summary>
+            Gets a playlist and its videos.
+            </summary>
+        </member>
+        <member name="M:Jellyfin.Plugin.TasiaYouTube.Controllers.YouTubeApiController.ExtractVideoId(System.String)">
+            <summary>
+            Extracts a video ID from a YouTube URL.
+            </summary>
+        </member>
+        <member name="M:Jellyfin.Plugin.TasiaYouTube.Controllers.YouTubeApiController.AddFavorite(System.String)">
+            <summary>
+            Adds a video to favorites.
+            </summary>
+        </member>
+        <member name="M:Jellyfin.Plugin.TasiaYouTube.Controllers.YouTubeApiController.RemoveFavorite(System.String)">
+            <summary>
+            Removes a video from favorites.
+            </summary>
+        </member>
+        <member name="M:Jellyfin.Plugin.TasiaYouTube.Controllers.YouTubeApiController.GetFavorites">
+            <summary>
+            Gets a user's favorites.
+            </summary>
+        </member>
+        <member name="M:Jellyfin.Plugin.TasiaYouTube.Controllers.YouTubeApiController.AddBookmark(System.String)">
+            <summary>
+            Adds a video to bookmarks.
+            </summary>
+        </member>
+        <member name="M:Jellyfin.Plugin.TasiaYouTube.Controllers.YouTubeApiController.GetBookmarks">
+            <summary>
+            Gets a user's bookmarks.
+            </summary>
+        </member>
+        <member name="M:Jellyfin.Plugin.TasiaYouTube.Controllers.YouTubeApiController.GetSearchHistory">
+            <summary>
+            Gets a user's search history.
+            </summary>
+        </member>
+        <member name="M:Jellyfin.Plugin.TasiaYouTube.Controllers.YouTubeApiController.ClearSearchHistory">
+            <summary>
+            Clears a user's search history.
+            </summary>
+        </member>
+        <member name="M:Jellyfin.Plugin.TasiaYouTube.Controllers.YouTubeApiController.SetHistoryEnabled(System.Boolean)">
+            <summary>
+            Sets whether history is enabled for a user.
+            </summary>
+        </member>
+        <member name="M:Jellyfin.Plugin.TasiaYouTube.Controllers.YouTubeApiController.GetHistoryEnabled">
+            <summary>
+            Gets whether history is enabled for a user.
+            </summary>
+        </member>
+        <member name="M:Jellyfin.Plugin.TasiaYouTube.Controllers.YouTubeApiController.GetRecentlyOpened">
+            <summary>
+            Gets a user's recently opened videos.
+            </summary>
+        </member>
+        <member name="M:Jellyfin.Plugin.TasiaYouTube.Controllers.YouTubeApiController.GetSavedPlaylists">
+            <summary>
+            Gets a user's saved playlists.
+            </summary>
+        </member>
+        <member name="M:Jellyfin.Plugin.TasiaYouTube.Controllers.YouTubeApiController.GetConfig">
+            <summary>
+            Gets plugin configuration (non-sensitive).
+            </summary>
+        </member>
+        <member name="M:Jellyfin.Plugin.TasiaYouTube.Controllers.YouTubeApiController.SaveSettings(Jellyfin.Plugin.TasiaYouTube.Controllers.SettingsDto)">
+            <summary>
+            Saves global plugin settings.
+            </summary>
+        </member>
+        <member name="M:Jellyfin.Plugin.TasiaYouTube.Controllers.YouTubeApiController.SaveApiConfig(Jellyfin.Plugin.TasiaYouTube.Controllers.ApiConfigDto)">
+            <summary>
+            Saves YouTube API configuration.
+            </summary>
+        </member>
+        <member name="T:Jellyfin.Plugin.TasiaYouTube.Models.YouTubeVideo">
+            <summary>
+            Represents a YouTube video.
+            </summary>
+        </member>
+        <member name="T:Jellyfin.Plugin.TasiaYouTube.Models.YouTubeChannel">
+            <summary>
+            Represents a YouTube channel.
+            </summary>
+        </member>
+        <member name="T:Jellyfin.Plugin.TasiaYouTube.Models.YouTubePlaylist">
+            <summary>
+            Represents a YouTube playlist.
+            </summary>
+        </member>
+        <member name="T:Jellyfin.Plugin.TasiaYouTube.Models.YouTubeSearchResult">
+            <summary>
+            Result of a YouTube search operation.
+            </summary>
+        </member>
+        <member name="T:Jellyfin.Plugin.TasiaYouTube.Models.UserYouTubeData">
+            <summary>
+            Per-user YouTube data.
+            </summary>
+        </member>
+        <member name="T:Jellyfin.Plugin.TasiaYouTube.Plugin">
+            <summary>
+            The main plugin class for Tasia YouTube Browser.
+            </summary>
+        </member>
+        <member name="P:Jellyfin.Plugin.TasiaYouTube.Plugin.Instance">
+            <summary>
+            Gets the current plugin instance.
+            </summary>
+        </member>
+        <member name="M:Jellyfin.Plugin.TasiaYouTube.Plugin.#ctor(MediaBrowser.Common.Configuration.IApplicationPaths,MediaBrowser.Model.Serialization.IXmlSerializer)">
+            <summary>
+            Initializes a new instance of the <see cref="T:Jellyfin.Plugin.TasiaYouTube.Plugin"/> class.
+            </summary>
+            <param name="applicationPaths">Instance of the <see cref="T:MediaBrowser.Common.Configuration.IApplicationPaths"/> interface.</param>
+            <param name="xmlSerializer">Instance of the <see cref="T:MediaBrowser.Model.Serialization.IXmlSerializer"/> interface.</param>
+        </member>
+        <member name="P:Jellyfin.Plugin.TasiaYouTube.Plugin.Name">
+            <inheritdoc />
+        </member>
+        <member name="P:Jellyfin.Plugin.TasiaYouTube.Plugin.Id">
+            <inheritdoc />
+        </member>
+        <member name="P:Jellyfin.Plugin.TasiaYouTube.Plugin.YouTubeService">
+            <summary>
+            Gets the YouTube service.
+            </summary>
+        </member>
+        <member name="P:Jellyfin.Plugin.TasiaYouTube.Plugin.Storage">
+            <summary>
+            Gets the user storage service.
+            </summary>
+        </member>
+        <member name="M:Jellyfin.Plugin.TasiaYouTube.Plugin.GetPages">
+            <inheritdoc />
+        </member>
+        <member name="M:Jellyfin.Plugin.TasiaYouTube.Plugin.RegisterServices(Microsoft.Extensions.DependencyInjection.IServiceCollection,MediaBrowser.Controller.IServerApplicationHost)">
+            <inheritdoc />
+        </member>
+        <member name="M:Jellyfin.Plugin.TasiaYouTube.Plugin.OnUninstalling">
+            <summary>
+            Called when the plugin is being uninstalled.
+            </summary>
+        </member>
+        <member name="T:Jellyfin.Plugin.TasiaYouTube.ScheduledTasks.YouTubeCacheCleanupTask">
+            <summary>
+            Scheduled task for cleaning up expired YouTube metadata cache.
+            </summary>
+        </member>
+        <member name="T:Jellyfin.Plugin.TasiaYouTube.Security.IYouTubeAuthorization">
+            <summary>
+            Authorizes access to YouTube Browser features based on Jellyfin user and admin settings.
+            </summary>
+        </member>
+        <member name="T:Jellyfin.Plugin.TasiaYouTube.Services.YouTubeService">
+            <summary>
+            Client for the YouTube Data API v3. Keeps API secrets on the server.
+            </summary>
+        </member>
+        <member name="P:Jellyfin.Plugin.TasiaYouTube.Services.YouTubeService.ApiKey">
+            <summary>
+            Gets or sets the API key. Stored encrypted on the server.
+            </summary>
+        </member>
+        <member name="M:Jellyfin.Plugin.TasiaYouTube.Services.YouTubeService.TestConnectionAsync(System.Threading.CancellationToken)">
+            <summary>
+            Tests the YouTube API connection.
+            </summary>
+        </member>
+        <member name="M:Jellyfin.Plugin.TasiaYouTube.Services.YouTubeService.SearchAsync(System.String,System.Int32,System.String,System.Threading.CancellationToken)">
+            <summary>
+            Searches YouTube for videos, channels, and playlists.
+            </summary>
+        </member>
+        <member name="M:Jellyfin.Plugin.TasiaYouTube.Services.YouTubeService.GetVideoAsync(System.String,System.Threading.CancellationToken)">
+            <summary>
+            Gets video details by ID, including embeddability and duration.
+            </summary>
+        </member>
+        <member name="M:Jellyfin.Plugin.TasiaYouTube.Services.YouTubeService.GetChannelAsync(System.String,System.Threading.CancellationToken)">
+            <summary>
+            Gets channel details by ID.
+            </summary>
+        </member>
+        <member name="M:Jellyfin.Plugin.TasiaYouTube.Services.YouTubeService.GetPlaylistAsync(System.String,System.Int32,System.String,System.Threading.CancellationToken)">
+            <summary>
+            Gets playlist details and items by playlist ID.
+            </summary>
+        </member>
+        <member name="M:Jellyfin.Plugin.TasiaYouTube.Services.YouTubeService.ExtractVideoId(System.String)">
+            <summary>
+            Extracts a YouTube video ID from a URL.
+            </summary>
+        </member>
+        <member name="M:Jellyfin.Plugin.TasiaYouTube.Services.YouTubeService.GetEmbedUrl(System.String)">
+            <summary>
+            Gets the YouTube embed URL for a video.
+            </summary>
+        </member>
+        <member name="M:Jellyfin.Plugin.TasiaYouTube.Services.YouTubeService.GetWatchUrl(System.String)">
+            <summary>
+            Gets the YouTube watch URL for a video.
+            </summary>
+        </member>
+        <member name="T:Jellyfin.Plugin.TasiaYouTube.Services.ApiTestResult">
+            <summary>
+            Result of a YouTube API connection test.
+            </summary>
+        </member>
+        <member name="T:Jellyfin.Plugin.TasiaYouTube.Services.YouTubeStorage">
+            <summary>
+            Stores per-user YouTube data (favorites, bookmarks, history) locally on the server.
+            </summary>
+        </member>
+        <member name="M:Jellyfin.Plugin.TasiaYouTube.Services.YouTubeStorage.GetUserDataFile(System.String)">
+            <summary>
+            Gets the data file path for a user, with path-traversal protection.
+            </summary>
+        </member>
+        <member name="M:Jellyfin.Plugin.TasiaYouTube.Services.YouTubeStorage.LoadUserData(System.String)">
+            <summary>
+            Loads a user's YouTube data.
+            </summary>
+        </member>
+        <member name="M:Jellyfin.Plugin.TasiaYouTube.Services.YouTubeStorage.SaveUserData(Jellyfin.Plugin.TasiaYouTube.Models.UserYouTubeData)">
+            <summary>
+            Saves a user's YouTube data.
+            </summary>
+        </member>
+        <member name="M:Jellyfin.Plugin.TasiaYouTube.Services.YouTubeStorage.AddFavorite(System.String,System.String)">
+            <summary>
+            Adds a video to a user's favorites.
+            </summary>
+        </member>
+        <member name="M:Jellyfin.Plugin.TasiaYouTube.Services.YouTubeStorage.RemoveFavorite(System.String,System.String)">
+            <summary>
+            Removes a video from a user's favorites.
+            </summary>
+        </member>
+        <member name="M:Jellyfin.Plugin.TasiaYouTube.Services.YouTubeStorage.IsFavorite(System.String,System.String)">
+            <summary>
+            Checks if a video is in a user's favorites.
+            </summary>
+        </member>
+        <member name="M:Jellyfin.Plugin.TasiaYouTube.Services.YouTubeStorage.GetFavorites(System.String)">
+            <summary>
+            Gets a user's favorite video IDs.
+            </summary>
+        </member>
+        <member name="M:Jellyfin.Plugin.TasiaYouTube.Services.YouTubeStorage.AddBookmark(System.String,System.String)">
+            <summary>
+            Adds a video to a user's bookmarks.
+            </summary>
+        </member>
+        <member name="M:Jellyfin.Plugin.TasiaYouTube.Services.YouTubeStorage.RemoveBookmark(System.String,System.String)">
+            <summary>
+            Removes a video from a user's bookmarks.
+            </summary>
+        </member>
+        <member name="M:Jellyfin.Plugin.TasiaYouTube.Services.YouTubeStorage.GetBookmarks(System.String)">
+            <summary>
+            Gets a user's bookmarked video IDs.
+            </summary>
+        </member>
+        <member name="M:Jellyfin.Plugin.TasiaYouTube.Services.YouTubeStorage.AddSearchHistory(System.String,System.String)">
+            <summary>
+            Adds a search term to a user's search history.
+            </summary>
+        </member>
+        <member name="M:Jellyfin.Plugin.TasiaYouTube.Services.YouTubeStorage.GetSearchHistory(System.String)">
+            <summary>
+            Gets a user's search history.
+            </summary>
+        </member>
+        <member name="M:Jellyfin.Plugin.TasiaYouTube.Services.YouTubeStorage.ClearSearchHistory(System.String)">
+            <summary>
+            Clears a user's search history.
+            </summary>
+        </member>
+        <member name="M:Jellyfin.Plugin.TasiaYouTube.Services.YouTubeStorage.SetHistoryEnabled(System.String,System.Boolean)">
+            <summary>
+            Sets whether history is enabled for a user.
+            </summary>
+        </member>
+        <member name="M:Jellyfin.Plugin.TasiaYouTube.Services.YouTubeStorage.IsHistoryEnabled(System.String)">
+            <summary>
+            Checks if history is enabled for a user.
+            </summary>
+        </member>
+        <member name="M:Jellyfin.Plugin.TasiaYouTube.Services.YouTubeStorage.AddRecentlyOpened(System.String,System.String)">
+            <summary>
+            Records that a user opened a video.
+            </summary>
+        </member>
+        <member name="M:Jellyfin.Plugin.TasiaYouTube.Services.YouTubeStorage.GetRecentlyOpened(System.String)">
+            <summary>
+            Gets a user's recently opened video IDs.
+            </summary>
+        </member>
+        <member name="M:Jellyfin.Plugin.TasiaYouTube.Services.YouTubeStorage.AddSavedPlaylist(System.String,System.String)">
+            <summary>
+            Adds a saved playlist for a user.
+            </summary>
+        </member>
+        <member name="M:Jellyfin.Plugin.TasiaYouTube.Services.YouTubeStorage.GetSavedPlaylists(System.String)">
+            <summary>
+            Gets a user's saved playlist IDs.
+            </summary>
+        </member>
+        <member name="M:Jellyfin.Plugin.TasiaYouTube.Services.YouTubeStorage.DeleteUserData(System.String)">
+            <summary>
+            Deletes all data for a user (GDPR-style deletion).
+            </summary>
+        </member>
+    </members>
+</doc>

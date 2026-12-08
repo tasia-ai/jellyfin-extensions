@@ -1,0 +1,590 @@
+<?xml version="1.0"?>
+<doc>
+    <assembly>
+        <name>Jellyfin.Plugin.TasiaWebDav</name>
+    </assembly>
+    <members>
+        <member name="T:Jellyfin.Plugin.TasiaWebDav.Configuration.CredentialProtector">
+            <summary>
+            Protects sensitive credential values at rest using AES-256-GCM with a
+            machine-scoped key derived from the Jellyfin data directory machine-id.
+            </summary>
+        </member>
+        <member name="P:Jellyfin.Plugin.TasiaWebDav.Configuration.CredentialProtector.Current">
+            <summary>
+            Gets the singleton instance.
+            </summary>
+        </member>
+        <member name="M:Jellyfin.Plugin.TasiaWebDav.Configuration.CredentialProtector.Encrypt(System.String)">
+            <summary>
+            Encrypts a plaintext value and returns a base64-encoded ciphertext.
+            </summary>
+            <param name="plaintext">The plaintext to encrypt.</param>
+            <returns>A base64-encoded ciphertext, or null if plaintext is null.</returns>
+        </member>
+        <member name="M:Jellyfin.Plugin.TasiaWebDav.Configuration.CredentialProtector.Decrypt(System.String)">
+            <summary>
+            Decrypts a base64-encoded ciphertext back to plaintext.
+            </summary>
+            <param name="ciphertext">The base64-encoded ciphertext.</param>
+            <returns>The decrypted plaintext, or null if ciphertext is null or empty.</returns>
+        </member>
+        <member name="T:Jellyfin.Plugin.TasiaWebDav.Configuration.AuthType">
+            <summary>
+            Authentication types supported by a WebDAV connection.
+            </summary>
+        </member>
+        <member name="T:Jellyfin.Plugin.TasiaWebDav.Configuration.WebDavConnection">
+            <summary>
+            Represents a single configured WebDAV connection.
+            </summary>
+        </member>
+        <member name="P:Jellyfin.Plugin.TasiaWebDav.Configuration.WebDavConnection.Id">
+            <summary>
+            Gets or sets the unique identifier of the connection.
+            </summary>
+        </member>
+        <member name="P:Jellyfin.Plugin.TasiaWebDav.Configuration.WebDavConnection.Name">
+            <summary>
+            Gets or sets the display name of the connection.
+            </summary>
+        </member>
+        <member name="P:Jellyfin.Plugin.TasiaWebDav.Configuration.WebDavConnection.ServerUrl">
+            <summary>
+            Gets or sets the WebDAV server URL (scheme + host).
+            </summary>
+        </member>
+        <member name="P:Jellyfin.Plugin.TasiaWebDav.Configuration.WebDavConnection.Port">
+            <summary>
+            Gets or sets the server port.
+            </summary>
+        </member>
+        <member name="P:Jellyfin.Plugin.TasiaWebDav.Configuration.WebDavConnection.UseHttps">
+            <summary>
+            Gets or sets a value indicating whether to use HTTPS.
+            </summary>
+        </member>
+        <member name="P:Jellyfin.Plugin.TasiaWebDav.Configuration.WebDavConnection.Username">
+            <summary>
+            Gets or sets the username for authentication.
+            </summary>
+        </member>
+        <member name="P:Jellyfin.Plugin.TasiaWebDav.Configuration.WebDavConnection.EncryptedPassword">
+            <summary>
+            Gets or sets the encrypted password for authentication.
+            </summary>
+        </member>
+        <member name="P:Jellyfin.Plugin.TasiaWebDav.Configuration.WebDavConnection.AuthenticationType">
+            <summary>
+            Gets or sets the authentication type.
+            </summary>
+        </member>
+        <member name="P:Jellyfin.Plugin.TasiaWebDav.Configuration.WebDavConnection.RemotePath">
+            <summary>
+            Gets or sets the remote base directory path.
+            </summary>
+        </member>
+        <member name="P:Jellyfin.Plugin.TasiaWebDav.Configuration.WebDavConnection.CustomHeadersJson">
+            <summary>
+            Gets or sets custom HTTP headers (JSON serialized).
+            </summary>
+        </member>
+        <member name="P:Jellyfin.Plugin.TasiaWebDav.Configuration.WebDavConnection.EncryptedBearerToken">
+            <summary>
+            Gets or sets the bearer token for token authentication.
+            </summary>
+        </member>
+        <member name="P:Jellyfin.Plugin.TasiaWebDav.Configuration.WebDavConnection.ConnectionTimeoutSeconds">
+            <summary>
+            Gets or sets the connection timeout in seconds.
+            </summary>
+        </member>
+        <member name="P:Jellyfin.Plugin.TasiaWebDav.Configuration.WebDavConnection.MaxRetryAttempts">
+            <summary>
+            Gets or sets the maximum number of retry attempts.
+            </summary>
+        </member>
+        <member name="P:Jellyfin.Plugin.TasiaWebDav.Configuration.WebDavConnection.IsEnabled">
+            <summary>
+            Gets or sets a value indicating whether the connection is enabled.
+            </summary>
+        </member>
+        <member name="P:Jellyfin.Plugin.TasiaWebDav.Configuration.WebDavConnection.LastTestStatus">
+            <summary>
+            Gets or sets the last connection test result.
+            </summary>
+        </member>
+        <member name="P:Jellyfin.Plugin.TasiaWebDav.Configuration.WebDavConnection.LastTestedAt">
+            <summary>
+            Gets or sets the last connection test timestamp.
+            </summary>
+        </member>
+        <member name="P:Jellyfin.Plugin.TasiaWebDav.Configuration.WebDavConnection.LastTestError">
+            <summary>
+            Gets or sets the last connection test error message.
+            </summary>
+        </member>
+        <member name="P:Jellyfin.Plugin.TasiaWebDav.Configuration.WebDavConnection.EffectiveUrl">
+            <summary>
+            Gets the effective server URL including scheme and port.
+            </summary>
+        </member>
+        <member name="T:Jellyfin.Plugin.TasiaWebDav.Configuration.PluginConfiguration">
+            <summary>
+            Plugin configuration for Tasia WebDAV.
+            </summary>
+        </member>
+        <member name="P:Jellyfin.Plugin.TasiaWebDav.Configuration.PluginConfiguration.Connections">
+            <summary>
+            Gets or sets the list of configured WebDAV connections.
+            </summary>
+        </member>
+        <member name="P:Jellyfin.Plugin.TasiaWebDav.Configuration.PluginConfiguration.CacheExpirationMinutes">
+            <summary>
+            Gets or sets the global cache expiration in minutes.
+            </summary>
+        </member>
+        <member name="P:Jellyfin.Plugin.TasiaWebDav.Configuration.PluginConfiguration.MaxTempCacheSizeMB">
+            <summary>
+            Gets or sets the maximum temporary cache size in MB.
+            </summary>
+        </member>
+        <member name="P:Jellyfin.Plugin.TasiaWebDav.Configuration.PluginConfiguration.BackgroundSyncEnabled">
+            <summary>
+            Gets or sets a value indicating whether background synchronization is enabled.
+            </summary>
+        </member>
+        <member name="P:Jellyfin.Plugin.TasiaWebDav.Configuration.PluginConfiguration.BackgroundSyncIntervalMinutes">
+            <summary>
+            Gets or sets the background sync interval in minutes.
+            </summary>
+        </member>
+        <member name="T:Jellyfin.Plugin.TasiaWebDav.Controllers.WebDavApiController">
+            <summary>
+            JSON API used by the Tasia WebDAV configuration page.
+            </summary>
+        </member>
+        <member name="T:Jellyfin.Plugin.TasiaWebDav.Controllers.WebDavStreamingController">
+            <summary>
+            Authenticated streaming endpoint for WebDAV media.
+            Never exposes remote credentials in URLs or responses.
+            </summary>
+        </member>
+        <member name="M:Jellyfin.Plugin.TasiaWebDav.Controllers.WebDavStreamingController.Stream(System.Guid,System.String,System.Threading.CancellationToken)">
+            <summary>
+            Streams a byte range of a WebDAV media file.
+            </summary>
+            <param name="connectionId">The WebDAV connection identifier.</param>
+            <param name="filePath">The URL-encoded relative file path.</param>
+            <param name="cancellationToken">Cancellation token.</param>
+        </member>
+        <member name="M:Jellyfin.Plugin.TasiaWebDav.Controllers.WebDavStreamingController.Probe(System.Guid,System.String,System.Threading.CancellationToken)">
+            <summary>
+            Probes a media file for stream metadata (used by Jellyfin media probing).
+            </summary>
+        </member>
+        <member name="T:Jellyfin.Plugin.TasiaWebDav.Library.WebDavItemPath">
+            <summary>
+            Helper methods for encoding/decoding WebDAV paths stored on library items.
+            </summary>
+        </member>
+        <member name="M:Jellyfin.Plugin.TasiaWebDav.Library.WebDavItemPath.Encode(System.Guid,System.String)">
+            <summary>
+            Encodes a connection ID and relative path into a Jellyfin item path.
+            </summary>
+        </member>
+        <member name="M:Jellyfin.Plugin.TasiaWebDav.Library.WebDavItemPath.ParseConnectionId(System.String)">
+            <summary>
+            Parses the connection ID from a WebDAV item path.
+            </summary>
+        </member>
+        <member name="M:Jellyfin.Plugin.TasiaWebDav.Library.WebDavItemPath.ParseRelativePath(System.String)">
+            <summary>
+            Parses the relative remote path from a WebDAV item path.
+            </summary>
+        </member>
+        <member name="T:Jellyfin.Plugin.TasiaWebDav.Library.WebDavMediaSourceProvider">
+            <summary>
+            Provides Jellyfin media sources for WebDAV-backed library items.
+            Items use a path of the form `webdav://{connectionId}/{encodedRelativePath}`.
+            </summary>
+        </member>
+        <member name="M:Jellyfin.Plugin.TasiaWebDav.Library.WebDavMediaSourceProvider.GetMediaSources(MediaBrowser.Controller.Entities.BaseItem,System.Threading.CancellationToken)">
+            <summary>
+            Gets the media sources for a WebDAV-backed item.
+            </summary>
+        </member>
+        <member name="M:Jellyfin.Plugin.TasiaWebDav.Library.WebDavMediaSourceProvider.OpenMediaSource(System.String,System.Collections.Generic.List{MediaBrowser.Controller.Library.ILiveStream},System.Threading.CancellationToken)">
+            <summary>
+            Not used: we serve media directly via HTTP from our streaming controller,
+            so no live-stream opening is required.
+            </summary>
+        </member>
+        <member name="T:Jellyfin.Plugin.TasiaWebDav.Models.WebDavItem">
+            <summary>
+            Represents a single item (file or folder) returned by a WebDAV PROPFIND response.
+            </summary>
+        </member>
+        <member name="P:Jellyfin.Plugin.TasiaWebDav.Models.WebDavItem.Href">
+            <summary>
+            Gets or sets the full URL of the resource.
+            </summary>
+        </member>
+        <member name="P:Jellyfin.Plugin.TasiaWebDav.Models.WebDavItem.Name">
+            <summary>
+            Gets or sets the display name of the resource.
+            </summary>
+        </member>
+        <member name="P:Jellyfin.Plugin.TasiaWebDav.Models.WebDavItem.IsCollection">
+            <summary>
+            Gets or sets a value indicating whether the resource is a collection (folder).
+            </summary>
+        </member>
+        <member name="P:Jellyfin.Plugin.TasiaWebDav.Models.WebDavItem.ContentLength">
+            <summary>
+            Gets or sets the content length in bytes (for files).
+            </summary>
+        </member>
+        <member name="P:Jellyfin.Plugin.TasiaWebDav.Models.WebDavItem.LastModified">
+            <summary>
+            Gets or sets the last modified timestamp.
+            </summary>
+        </member>
+        <member name="P:Jellyfin.Plugin.TasiaWebDav.Models.WebDavItem.ETag">
+            <summary>
+            Gets or sets the ETag value.
+            </summary>
+        </member>
+        <member name="P:Jellyfin.Plugin.TasiaWebDav.Models.WebDavItem.ContentType">
+            <summary>
+            Gets or sets the content type.
+            </summary>
+        </member>
+        <member name="P:Jellyfin.Plugin.TasiaWebDav.Models.WebDavItem.RelativePath">
+            <summary>
+            Gets or sets the relative path from the connection base path.
+            </summary>
+        </member>
+        <member name="P:Jellyfin.Plugin.TasiaWebDav.Models.WebDavItem.FullPath">
+            <summary>
+            Gets the full resolved path on the WebDAV server.
+            </summary>
+        </member>
+        <member name="T:Jellyfin.Plugin.TasiaWebDav.Models.WebDavMediaSource">
+            <summary>
+            Represents a media source for a WebDAV-hosted media file.
+            </summary>
+        </member>
+        <member name="P:Jellyfin.Plugin.TasiaWebDav.Models.WebDavMediaSource.Id">
+            <summary>
+            Gets or sets the unique media source identifier.
+            </summary>
+        </member>
+        <member name="P:Jellyfin.Plugin.TasiaWebDav.Models.WebDavMediaSource.ConnectionId">
+            <summary>
+            Gets or sets the connection identifier.
+            </summary>
+        </member>
+        <member name="P:Jellyfin.Plugin.TasiaWebDav.Models.WebDavMediaSource.RemoteUrl">
+            <summary>
+            Gets or sets the remote URL of the media file.
+            </summary>
+        </member>
+        <member name="P:Jellyfin.Plugin.TasiaWebDav.Models.WebDavMediaSource.Size">
+            <summary>
+            Gets or sets the file size in bytes.
+            </summary>
+        </member>
+        <member name="P:Jellyfin.Plugin.TasiaWebDav.Models.WebDavMediaSource.LastModified">
+            <summary>
+            Gets or sets the last modified timestamp.
+            </summary>
+        </member>
+        <member name="P:Jellyfin.Plugin.TasiaWebDav.Models.WebDavMediaSource.ETag">
+            <summary>
+            Gets or sets the ETag.
+            </summary>
+        </member>
+        <member name="P:Jellyfin.Plugin.TasiaWebDav.Models.WebDavMediaSource.MediaType">
+            <summary>
+            Gets or sets the media type (video, audio, subtitle).
+            </summary>
+        </member>
+        <member name="T:Jellyfin.Plugin.TasiaWebDav.Models.WebDavDirectoryCache">
+            <summary>
+            Represents a cached directory listing for a WebDAV connection.
+            </summary>
+        </member>
+        <member name="P:Jellyfin.Plugin.TasiaWebDav.Models.WebDavDirectoryCache.ConnectionId">
+            <summary>
+            Gets or sets the connection identifier.
+            </summary>
+        </member>
+        <member name="P:Jellyfin.Plugin.TasiaWebDav.Models.WebDavDirectoryCache.RemotePath">
+            <summary>
+            Gets or sets the remote directory path.
+            </summary>
+        </member>
+        <member name="P:Jellyfin.Plugin.TasiaWebDav.Models.WebDavDirectoryCache.Items">
+            <summary>
+            Gets or sets the items in the directory.
+            </summary>
+        </member>
+        <member name="P:Jellyfin.Plugin.TasiaWebDav.Models.WebDavDirectoryCache.CachedAt">
+            <summary>
+            Gets or sets the time the cache entry was created.
+            </summary>
+        </member>
+        <member name="P:Jellyfin.Plugin.TasiaWebDav.Models.WebDavDirectoryCache.DirectoryETag">
+            <summary>
+            Gets or sets the ETag of the directory resource, if available.
+            </summary>
+        </member>
+        <member name="P:Jellyfin.Plugin.TasiaWebDav.Models.WebDavDirectoryCache.DirectoryLastModified">
+            <summary>
+            Gets or sets the Last-Modified of the directory resource, if available.
+            </summary>
+        </member>
+        <member name="T:Jellyfin.Plugin.TasiaWebDav.Models.MediaExtensions">
+            <summary>
+            Media file extensions recognized as playable video/audio content.
+            </summary>
+        </member>
+        <member name="T:Jellyfin.Plugin.TasiaWebDav.Plugin">
+            <summary>
+            The main plugin class for Tasia WebDAV.
+            </summary>
+        </member>
+        <member name="P:Jellyfin.Plugin.TasiaWebDav.Plugin.Instance">
+            <summary>
+            Gets the current plugin instance.
+            </summary>
+        </member>
+        <member name="M:Jellyfin.Plugin.TasiaWebDav.Plugin.#ctor(MediaBrowser.Common.Configuration.IApplicationPaths,MediaBrowser.Model.Serialization.IXmlSerializer)">
+            <summary>
+            Initializes a new instance of the <see cref="T:Jellyfin.Plugin.TasiaWebDav.Plugin"/> class.
+            </summary>
+            <param name="applicationPaths">Instance of the <see cref="T:MediaBrowser.Common.Configuration.IApplicationPaths"/> interface.</param>
+            <param name="xmlSerializer">Instance of the <see cref="T:MediaBrowser.Model.Serialization.IXmlSerializer"/> interface.</param>
+        </member>
+        <member name="P:Jellyfin.Plugin.TasiaWebDav.Plugin.Name">
+            <inheritdoc />
+        </member>
+        <member name="P:Jellyfin.Plugin.TasiaWebDav.Plugin.Id">
+            <inheritdoc />
+        </member>
+        <member name="P:Jellyfin.Plugin.TasiaWebDav.Plugin.ConnectionManager">
+            <summary>
+            Gets the connection manager service.
+            </summary>
+        </member>
+        <member name="P:Jellyfin.Plugin.TasiaWebDav.Plugin.LibraryScanner">
+            <summary>
+            Gets the library scanner service.
+            </summary>
+        </member>
+        <member name="P:Jellyfin.Plugin.TasiaWebDav.Plugin.StreamingController">
+            <summary>
+            Gets the streaming controller service.
+            </summary>
+        </member>
+        <member name="M:Jellyfin.Plugin.TasiaWebDav.Plugin.GetPages">
+            <inheritdoc />
+        </member>
+        <member name="M:Jellyfin.Plugin.TasiaWebDav.Plugin.RegisterServices(Microsoft.Extensions.DependencyInjection.IServiceCollection,MediaBrowser.Controller.IServerApplicationHost)">
+            <inheritdoc />
+        </member>
+        <member name="M:Jellyfin.Plugin.TasiaWebDav.Plugin.OnUninstalling">
+            <summary>
+            Called when the plugin is being uninstalled.
+            </summary>
+        </member>
+        <member name="T:Jellyfin.Plugin.TasiaWebDav.ScheduledTasks.WebDavSyncTask">
+            <summary>
+            Scheduled task definition for background WebDAV synchronization.
+            </summary>
+        </member>
+        <member name="T:Jellyfin.Plugin.TasiaWebDav.Security.IWebDavAuthorization">
+            <summary>
+            Authorizes access to WebDAV streaming endpoints based on Jellyfin user and library permissions.
+            </summary>
+        </member>
+        <member name="M:Jellyfin.Plugin.TasiaWebDav.Security.IWebDavAuthorization.CanAccessStream(Microsoft.AspNetCore.Http.HttpContext,System.Guid,System.Nullable{System.Guid}@,System.String@)">
+            <summary>
+            Determines whether the current HTTP request may access a WebDAV stream.
+            </summary>
+            <param name="context">The HTTP context.</param>
+            <param name="connectionId">The WebDAV connection identifier.</param>
+            <param name="userId">The resolved user identifier, if authorized.</param>
+            <param name="error">An error message, if not authorized.</param>
+            <returns>True if authorized.</returns>
+        </member>
+        <member name="T:Jellyfin.Plugin.TasiaWebDav.Security.WebDavAuthorization">
+            <summary>
+            Default implementation of <see cref="T:Jellyfin.Plugin.TasiaWebDav.Security.IWebDavAuthorization"/>.
+            Enforces Jellyfin authentication and library permission checks.
+            </summary>
+        </member>
+        <member name="M:Jellyfin.Plugin.TasiaWebDav.Security.WebDavAuthorization.CanAccessStream(Microsoft.AspNetCore.Http.HttpContext,System.Guid,System.Nullable{System.Guid}@,System.String@)">
+            <inheritdoc />
+        </member>
+        <member name="T:Jellyfin.Plugin.TasiaWebDav.Services.ConnectionManager">
+            <summary>
+            Manages WebDAV connections: creation, testing, enable/disable, diagnostics.
+            </summary>
+        </member>
+        <member name="M:Jellyfin.Plugin.TasiaWebDav.Services.ConnectionManager.GetConnections">
+            <summary>
+            Gets all configured connections.
+            </summary>
+        </member>
+        <member name="M:Jellyfin.Plugin.TasiaWebDav.Services.ConnectionManager.GetConnection(System.Guid)">
+            <summary>
+            Gets a connection by ID.
+            </summary>
+        </member>
+        <member name="M:Jellyfin.Plugin.TasiaWebDav.Services.ConnectionManager.SaveConnection(Jellyfin.Plugin.TasiaWebDav.Configuration.WebDavConnection)">
+            <summary>
+            Adds or updates a connection. Only administrators should call this.
+            </summary>
+        </member>
+        <member name="M:Jellyfin.Plugin.TasiaWebDav.Services.ConnectionManager.RemoveConnection(System.Guid)">
+            <summary>
+            Removes a connection by ID. Does not delete files from the remote server.
+            </summary>
+        </member>
+        <member name="M:Jellyfin.Plugin.TasiaWebDav.Services.ConnectionManager.SetEnabled(System.Guid,System.Boolean)">
+            <summary>
+            Sets the enabled state of a connection.
+            </summary>
+        </member>
+        <member name="M:Jellyfin.Plugin.TasiaWebDav.Services.ConnectionManager.GetClient(Jellyfin.Plugin.TasiaWebDav.Configuration.WebDavConnection)">
+            <summary>
+            Gets or creates a WebDAV client for the given connection.
+            </summary>
+        </member>
+        <member name="M:Jellyfin.Plugin.TasiaWebDav.Services.ConnectionManager.TestConnectionAsync(Jellyfin.Plugin.TasiaWebDav.Configuration.WebDavConnection,System.Threading.CancellationToken)">
+            <summary>
+            Tests a connection and returns diagnostic info.
+            </summary>
+        </member>
+        <member name="M:Jellyfin.Plugin.TasiaWebDav.Services.ConnectionManager.GetDiagnostics">
+            <summary>
+            Gets diagnostic information for all connections.
+            </summary>
+        </member>
+        <member name="T:Jellyfin.Plugin.TasiaWebDav.Services.ConnectionTestResult">
+            <summary>
+            Result of a connection test.
+            </summary>
+        </member>
+        <member name="T:Jellyfin.Plugin.TasiaWebDav.Services.ConnectionDiagnosticInfo">
+            <summary>
+            Diagnostic information for a connection.
+            </summary>
+        </member>
+        <member name="T:Jellyfin.Plugin.TasiaWebDav.Services.LibraryScanner">
+            <summary>
+            Scans WebDAV directories for media files, with local caching and incremental sync.
+            </summary>
+        </member>
+        <member name="M:Jellyfin.Plugin.TasiaWebDav.Services.LibraryScanner.ScanDirectoryAsync(Jellyfin.Plugin.TasiaWebDav.Configuration.WebDavConnection,System.String,System.Threading.CancellationToken,System.Boolean,System.Int32)">
+            <summary>
+            Recursively scans a remote directory for media files.
+            </summary>
+        </member>
+        <member name="M:Jellyfin.Plugin.TasiaWebDav.Services.LibraryScanner.ReadCache(System.Guid,System.String)">
+            <summary>
+            Reads the cached directory listing for a connection and path, if not expired.
+            </summary>
+        </member>
+        <member name="M:Jellyfin.Plugin.TasiaWebDav.Services.LibraryScanner.WriteCache(Jellyfin.Plugin.TasiaWebDav.Models.WebDavDirectoryCache)">
+            <summary>
+            Writes a directory listing to cache.
+            </summary>
+        </member>
+        <member name="M:Jellyfin.Plugin.TasiaWebDav.Services.LibraryScanner.ClearCache(System.Guid)">
+            <summary>
+            Clears all cache entries for a connection.
+            </summary>
+        </member>
+        <member name="M:Jellyfin.Plugin.TasiaWebDav.Services.LibraryScanner.ClearExpiredCache">
+            <summary>
+            Clears all expired cache entries.
+            </summary>
+        </member>
+        <member name="T:Jellyfin.Plugin.TasiaWebDav.Services.ScanResult">
+            <summary>
+            Result of a library scan operation.
+            </summary>
+        </member>
+        <member name="T:Jellyfin.Plugin.TasiaWebDav.Services.DiscoveredMediaFile">
+            <summary>
+            A media file discovered during scanning.
+            </summary>
+        </member>
+        <member name="T:Jellyfin.Plugin.TasiaWebDav.Services.DiscoveredSubtitleFile">
+            <summary>
+            A subtitle file discovered during scanning.
+            </summary>
+        </member>
+        <member name="T:Jellyfin.Plugin.TasiaWebDav.WebDav.WebDavClient">
+            <summary>
+            A WebDAV client supporting Basic and Digest authentication, anonymous access,
+            custom headers, token authentication, retries, timeouts and Range requests.
+            </summary>
+        </member>
+        <member name="M:Jellyfin.Plugin.TasiaWebDav.WebDav.WebDavClient.#ctor(Jellyfin.Plugin.TasiaWebDav.Configuration.WebDavConnection,System.Net.Http.HttpClient)">
+            <summary>
+            Initializes a new instance of the <see cref="T:Jellyfin.Plugin.TasiaWebDav.WebDav.WebDavClient"/> class.
+            </summary>
+            <param name="connection">The WebDAV connection configuration.</param>
+            <param name="httpClient">An optional shared HttpClient.</param>
+        </member>
+        <member name="P:Jellyfin.Plugin.TasiaWebDav.WebDav.WebDavClient.Connection">
+            <summary>
+            Gets the connection associated with this client.
+            </summary>
+        </member>
+        <member name="M:Jellyfin.Plugin.TasiaWebDav.WebDav.WebDavClient.BuildUrl(System.String)">
+            <summary>
+            Builds the absolute URL for a remote path, applying URL encoding and path-traversal protection.
+            </summary>
+            <param name="relativePath">The relative path from the connection base path.</param>
+            <returns>The absolute URL.</returns>
+        </member>
+        <member name="M:Jellyfin.Plugin.TasiaWebDav.WebDav.WebDavClient.PropfindAsync(System.String,System.Threading.CancellationToken,System.String)">
+            <summary>
+            Performs a WebDAV PROPFIND request to enumerate a directory.
+            </summary>
+            <param name="relativePath">The relative directory path.</param>
+            <param name="cancellationToken">The cancellation token.</param>
+            <param name="depth">The WebDAV depth header (0, 1, or infinity).</param>
+            <returns>The parsed WebDAV items.</returns>
+        </member>
+        <member name="M:Jellyfin.Plugin.TasiaWebDav.WebDav.WebDavClient.GetFileMetadataAsync(System.String,System.Threading.CancellationToken)">
+            <summary>
+            Retrieves media file metadata (size, last modified, ETag) via a HEAD request.
+            </summary>
+            <param name="relativePath">The relative file path.</param>
+            <param name="cancellationToken">The cancellation token.</param>
+            <returns>The WebDAV item with metadata.</returns>
+        </member>
+        <member name="M:Jellyfin.Plugin.TasiaWebDav.WebDav.WebDavClient.GetRangeStreamAsync(System.String,System.String,System.Threading.CancellationToken)">
+            <summary>
+            Downloads a byte range of a remote file for streaming.
+            </summary>
+            <param name="relativePath">The relative file path.</param>
+            <param name="range">The HTTP Range header value (e.g. "bytes=0-1023").</param>
+            <param name="cancellationToken">The cancellation token.</param>
+            <returns>The stream and total content length.</returns>
+        </member>
+        <member name="M:Jellyfin.Plugin.TasiaWebDav.WebDav.WebDavClient.TestConnectionAsync(System.Threading.CancellationToken)">
+            <summary>
+            Tests the connection by PROPFINDing the root path.
+            </summary>
+            <param name="cancellationToken">The cancellation token.</param>
+            <returns>True if the connection succeeded.</returns>
+        </member>
+    </members>
+</doc>

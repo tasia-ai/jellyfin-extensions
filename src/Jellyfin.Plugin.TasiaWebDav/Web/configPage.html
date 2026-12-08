@@ -1,0 +1,393 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <title>Tasia WebDAV Configuration</title>
+    <style>
+        body { font-family: Segoe UI, Tahoma, Geneva, Verdana, sans-serif; margin: 20px; background: #1a1a1a; color: #eee; }
+        h1 { font-size: 1.5em; margin-bottom: 10px; color: #4da6ff; }
+        h2 { font-size: 1.2em; margin-top: 30px; color: #4da6ff; border-bottom: 1px solid #444; padding-bottom: 5px; }
+        .card { background: #252525; border: 1px solid #3a3a3a; border-radius: 6px; padding: 16px; margin-bottom: 20px; }
+        .row { display: flex; gap: 12px; flex-wrap: wrap; align-items: flex-end; }
+        label { display: block; font-size: 0.9em; margin-bottom: 4px; color: #bbb; }
+        input[type=text], input[type=password], input[type=number], select {
+            width: 220px; padding: 6px 8px; background: #333; border: 1px solid #555; color: #eee; border-radius: 4px; font-size: 0.95em;
+        }
+        select { width: 238px; }
+        input[type=checkbox] { margin-right: 6px; }
+        button { background: #4da6ff; color: #000; border: none; padding: 8px 16px; border-radius: 4px; font-weight: bold; cursor: pointer; font-size: 0.95em; }
+        button:hover { background: #6bb6ff; }
+        button.secondary { background: #555; color: #eee; }
+        button.secondary:hover { background: #666; }
+        button.danger { background: #b54545; color: #fff; }
+        button.danger:hover { background: #d9534f; }
+        button:disabled { opacity: 0.5; cursor: not-allowed; }
+        table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+        th, td { text-align: left; padding: 8px; border-bottom: 1px solid #3a3a3a; }
+        th { color: #4da6ff; font-size: 0.9em; }
+        tr:hover { background: #2d2d2d; }
+        .badge { display: inline-block; padding: 2px 8px; border-radius: 10px; font-size: 0.8em; font-weight: bold; }
+        .badge.ok { background: #2d6a2d; color: #fff; }
+        .badge.bad { background: #8a2d2d; color: #fff; }
+        .badge.warn { background: #8a6d2d; color: #fff; }
+        .badge.disabled { background: #555; color: #aaa; }
+        .msg { margin-top: 10px; padding: 8px; border-radius: 4px; font-size: 0.9em; display: none; }
+        .msg.error { background: #5a2d2d; border: 1px solid #8a2d2d; color: #f4a; }
+        .msg.success { background: #2d5a2d; border: 1px solid #2d8a2d; color: #afa; }
+        .msg.info { background: #2d4a5a; border: 1px solid #2d6a8a; color: #aaf; }
+        .small { font-size: 0.8em; color: #888; }
+        .hidden { display: none; }
+        .settings-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; margin-top: 12px; }
+    </style>
+</head>
+<body>
+<h1>Tasia WebDAV</h1>
+<p class="small">Access media stored on remote WebDAV servers from your Jellyfin library.</p>
+
+<div class="card">
+    <h2>Global Settings</h2>
+    <div class="settings-grid">
+        <div>
+            <label>Cache expiration (minutes)</label>
+            <input type="number" id="cacheExpiration" value="60" min="5" />
+        </div>
+        <div>
+            <label>Max temp cache size (MB)</label>
+            <input type="number" id="maxTempCache" value="1024" min="100" />
+        </div>
+        <div>
+            <label style="display:block;margin-bottom:4px">Background synchronization</label>
+            <label><input type="checkbox" id="bgSync" checked /> Enable background sync</label>
+        </div>
+        <div>
+            <label>Sync interval (minutes)</label>
+            <input type="number" id="syncInterval" value="120" min="15" />
+        </div>
+    </div>
+    <button onclick="saveGlobalSettings()">Save Global Settings</button>
+    <div id="globalMsg" class="msg"></div>
+</div>
+
+<div class="card">
+    <h2>WebDAV Connections</h2>
+    <p class="small">Each connection represents one WebDAV server/account. The same server may be added multiple times with different credentials and directory permissions.</p>
+    <button onclick="showConnectionForm()">Add Connection</button>
+    <table id="connectionsTable">
+        <thead>
+            <tr>
+                <th>Name</th>
+                <th>Server URL</th>
+                <th>Remote Path</th>
+                <th>Auth</th>
+                <th>Status</th>
+                <th>Actions</th>
+            </tr>
+        </thead>
+        <tbody></tbody>
+    </table>
+</div>
+
+<div id="connectionForm" class="card hidden">
+    <h2 id="formTitle">Add WebDAV Connection</h2>
+    <input type="hidden" id="editId" />
+    <div class="row">
+        <div style="flex:1">
+            <label>Connection name</label>
+            <input type="text" id="connName" placeholder="e.g. My WebDAV" />
+        </div>
+        <div style="flex:1">
+            <label>Server URL</label>
+            <input type="text" id="connServer" placeholder="example.com" />
+        </div>
+        <div>
+            <label>Port</label>
+            <input type="number" id="connPort" value="443" min="1" max="65535" style="width:90px" />
+        </div>
+        <div style="flex:0.8">
+            <label style="display:block;margin-bottom:4px">HTTPS</label>
+            <label><input type="checkbox" id="connHttps" checked /> Use HTTPS</label>
+        </div>
+    </div>
+    <div class="row">
+        <div style="flex:1">
+            <label>Remote base path</label>
+            <input type="text" id="connRemotePath" value="/" placeholder="/" />
+        </div>
+        <div>
+            <label style="display:block;margin-bottom:4px">Authentication</label>
+            <select id="connAuth">
+                <option value="None">Anonymous</option>
+                <option value="Basic">Basic</option>
+                <option value="Digest">Digest</option>
+            </select>
+        </div>
+        <div style="flex:1">
+            <label>Username</label>
+            <input type="text" id="connUser" placeholder="username" />
+        </div>
+        <div style="flex:1">
+            <label>Password</label>
+            <input type="password" id="connPass" placeholder="password" />
+        </div>
+    </div>
+    <div class="row">
+        <div style="flex:1">
+            <label>Bearer token (optional)</label>
+            <input type="password" id="connToken" placeholder="Bearer token" />
+        </div>
+        <div style="flex:1">
+            <label>Custom headers (JSON)</label>
+            <input type="text" id="connHeaders" placeholder='{"X-Custom":"value"}' />
+        </div>
+        <div>
+            <label>Timeout (seconds)</label>
+            <input type="number" id="connTimeout" value="30" min="5" style="width:90px" />
+        </div>
+        <div>
+            <label>Max retries</label>
+            <input type="number" id="connRetries" value="3" min="0" style="width:90px" />
+        </div>
+    </div>
+    <div class="row">
+        <button onclick="saveConnection()">Save Connection</button>
+        <button type="button" class="secondary" onclick="hideConnectionForm()">Cancel</button>
+        <button type="button" class="danger" id="deleteConnBtn" style="display:none" onclick="deleteConnection()">Delete</button>
+    </div>
+    <div id="connMsg" class="msg"></div>
+</div>
+
+<div id="testResult" class="card hidden" style="margin-top:12px">
+    <h3>Connection Test</h3>
+    <div id="testDetail"></div>
+</div>
+
+<div id="diagnosticsCard" class="card">
+    <h2>Diagnostics</h2>
+    <table id="diagnosticsTable">
+        <thead>
+            <tr><th>Name</th><th>Server</th><th>Auth</th><th>Enabled</th><th>Status</th><th>Last tested</th><th>Actions</th></tr>
+        </thead>
+        <tbody></tbody>
+    </table>
+</div>
+
+<script>
+    let connections = [];
+    let editingId = null;
+
+    async function load() {
+        await loadConnections();
+        await loadGlobalSettings();
+        await loadDiagnostics();
+    }
+
+    async function loadConnections() {
+        const r = await fetch('/TasiaWebDav/Api/connections');
+        connections = await r.json();
+        renderConnections();
+        renderDiagnostics();
+    }
+
+    function renderConnections() {
+        const tbody = document.querySelector('#connectionsTable tbody');
+        tbody.innerHTML = '';
+        for (const c of connections) {
+            const tr = document.createElement('tr');
+            tr.innerHTML = `
+                <td>${escapeHtml(c.name)}</td>
+                <td>${escapeHtml(c.effectiveUrl)}</td>
+                <td>${escapeHtml(c.remotePath)}</td>
+                <td>${escapeHtml(c.authenticationType)}</td>
+                <td><span class="badge ${c.isEnabled ? 'disabled' : 'bad'}" style="${c.isEnabled?'background:#555':'background:#8a2d2d'}">${c.isEnabled ? 'Enabled' : 'Disabled'}</span></td>
+                <td>
+                    <button onclick="editConnection('${c.id}')">Edit</button>
+                    <button onclick="testConnection('${c.id}')" class="secondary">Test</button>
+                    ${c.isEnabled ? '<button onclick="toggleConnection(\'' + c.id + '\', false)" class="secondary">Disable</button>' : '<button onclick="toggleConnection(\'' + c.id + '\', true)" class="secondary">Enable</button>'}
+                </td>
+            `;
+            tbody.appendChild(tr);
+        }
+    }
+
+    async function loadDiagnostics() {
+        const r = await fetch('/TasiaWebDav/Api/diagnostics');
+        const diags = await r.json();
+        const tbody = document.querySelector('#diagnosticsTable tbody');
+        tbody.innerHTML = '';
+        for (const d of diags) {
+            const cls = d.lastTestStatus === 'Online' ? 'ok' : (d.lastTestStatus === 'Disabled' ? 'disabled' : 'bad');
+            const tr = document.createElement('tr');
+            tr.innerHTML = `
+                <td>${escapeHtml(d.name)}</td>
+                <td>${escapeHtml(d.serverUrl)}</td>
+                <td>${escapeHtml(d.authType)}</td>
+                <td>${d.isEnabled ? 'Yes' : 'No'}</td>
+                <td><span class="badge ${cls}">${escapeHtml(d.lastTestStatus || '—')}</span></td>
+                <td>${d.lastTestedAt ? new Date(d.lastTestedAt).toLocaleString() : '—'}</td>
+                <td></td>
+            `;
+            tbody.appendChild(tr);
+        }
+    }
+
+    function renderDiagnostics() { loadDiagnostics(); }
+
+    function showConnectionForm() {
+        editingId = null;
+        document.getElementById('editId').value = '';
+        document.getElementById('formTitle').textContent = 'Add WebDAV Connection';
+        document.getElementById('deleteConnBtn').style.display = 'none';
+        document.getElementById('connName').value = '';
+        document.getElementById('connServer').value = '';
+        document.getElementById('connPort').value = '443';
+        document.getElementById('connHttps').checked = true;
+        document.getElementById('connRemotePath').value = '/';
+        document.getElementById('connAuth').value = 'None';
+        document.getElementById('connUser').value = '';
+        document.getElementById('connPass').value = '';
+        document.getElementById('connToken').value = '';
+        document.getElementById('connHeaders').value = '';
+        document.getElementById('connTimeout').value = '30';
+        document.getElementById('connRetries').value = '3';
+        document.getElementById('connMsg').style.display = 'none';
+        document.getElementById('connectionForm').classList.remove('hidden');
+    }
+
+    function hideConnectionForm() {
+        document.getElementById('connectionForm').classList.add('hidden');
+    }
+
+    function editConnection(id) {
+        const c = connections.find(x => x.id === id);
+        if (!c) return;
+        editingId = id;
+        document.getElementById('editId').value = id;
+        document.getElementById('formTitle').textContent = 'Edit WebDAV Connection';
+        document.getElementById('deleteConnBtn').style.display = 'inline-block';
+        document.getElementById('connName').value = c.name || '';
+        document.getElementById('connServer').value = c.serverUrl || '';
+        document.getElementById('connPort').value = c.port || 443;
+        document.getElementById('connHttps').checked = c.useHttps !== false;
+        document.getElementById('connRemotePath').value = c.remotePath || '/';
+        document.getElementById('connAuth').value = c.authenticationType || 'None';
+        document.getElementById('connUser').value = c.username || '';
+        document.getElementById('connPass').value = '';
+        document.getElementById('connToken').value = '';
+        document.getElementById('connHeaders').value = c.customHeadersJson || '';
+        document.getElementById('connTimeout').value = c.connectionTimeoutSeconds || 30;
+        document.getElementById('connRetries').value = c.maxRetryAttempts || 3;
+        document.getElementById('connMsg').style.display = 'none';
+        document.getElementById('connectionForm').classList.remove('hidden');
+    }
+
+    async function saveConnection() {
+        const conn = {
+            id: editingId || null,
+            name: document.getElementById('connName').value.trim(),
+            serverUrl: document.getElementById('connServer').value.trim(),
+            port: parseInt(document.getElementById('connPort').value) || 443,
+            useHttps: document.getElementById('connHttps').checked,
+            remotePath: document.getElementById('connRemotePath').value.trim() || '/',
+            authenticationType: document.getElementById('connAuth').value,
+            username: document.getElementById('connUser').value.trim(),
+            password: document.getElementById('connPass').value,
+            bearerToken: document.getElementById('connToken').value,
+            customHeadersJson: document.getElementById('connHeaders').value.trim(),
+            connectionTimeoutSeconds: parseInt(document.getElementById('connTimeout').value) || 30,
+            maxRetryAttempts: parseInt(document.getElementById('connRetries').value) || 3,
+            isEnabled: true
+        };
+        if (!conn.name || !conn.serverUrl) {
+            showMsg('connMsg', 'Name and server URL are required.', 'error');
+            return;
+        }
+        const r = await fetch('/TasiaWebDav/Api/connections', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(conn)
+        });
+        if (r.ok) {
+            hideConnectionForm();
+            await loadConnections();
+        } else {
+            const j = await r.json().catch(() => ({}));
+            showMsg('connMsg', j.error || 'Failed to save connection.', 'error');
+        }
+    }
+
+    async function deleteConnection() {
+        if (!editingId) return;
+        if (!confirm('Remove this WebDAV connection? Files on the remote server will NOT be deleted.')) return;
+        const r = await fetch('/TasiaWebDav/Api/connections/' + encodeURIComponent(editingId), { method: 'DELETE' });
+        if (r.ok) {
+            hideConnectionForm();
+            await loadConnections();
+        } else {
+            alert('Failed to delete connection.');
+        }
+    }
+
+    async function toggleConnection(id, enable) {
+        await fetch('/TasiaWebDav/Api/connections/' + encodeURIComponent(id) + '/enable?enabled=' + enable, { method: 'POST' });
+        await loadConnections();
+    }
+
+    async function testConnection(id) {
+        const conn = connections.find(x => x.id === id);
+        const r = await fetch('/TasiaWebDav/Api/connections/' + encodeURIComponent(id) + '/test', { method: 'POST' });
+        const j = await r.json();
+        const detail = document.getElementById('testDetail');
+        const card = document.getElementById('testResult');
+        card.classList.remove('hidden');
+        detail.innerHTML = `<strong>${escapeHtml(conn.name)}</strong>: ${j.status} ${j.errorMessage ? '- ' + escapeHtml(j.errorMessage) : ''} (${j.responseTimeMs}ms)`;
+        detail.className = j.success ? 'msg success' : 'msg error';
+        detail.style.display = 'block';
+    }
+
+    async function loadGlobalSettings() {
+        const r = await fetch('/TasiaWebDav/Api/settings');
+        const s = await r.json();
+        document.getElementById('cacheExpiration').value = s.cacheExpirationMinutes ?? 60;
+        document.getElementById('maxTempCache').value = s.maxTempCacheSizeMB ?? 1024;
+        document.getElementById('bgSync').checked = s.backgroundSyncEnabled !== false;
+        document.getElementById('syncInterval').value = s.backgroundSyncIntervalMinutes ?? 120;
+    }
+
+    async function saveGlobalSettings() {
+        const s = {
+            cacheExpirationMinutes: parseInt(document.getElementById('cacheExpiration').value) || 60,
+            maxTempCacheSizeMB: parseInt(document.getElementById('maxTempCache').value) || 1024,
+            backgroundSyncEnabled: document.getElementById('bgSync').checked,
+            backgroundSyncIntervalMinutes: parseInt(document.getElementById('syncInterval').value) || 120
+        };
+        const r = await fetch('/TasiaWebDav/Api/settings', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(s)
+        });
+        const msg = document.getElementById('globalMsg');
+        if (r.ok) {
+            showMsg('globalMsg', 'Global settings saved.', 'success');
+        } else {
+            showMsg('globalMsg', 'Failed to save settings.', 'error');
+        }
+    }
+
+    function showMsg(id, text, type) {
+        const el = document.getElementById(id);
+        el.textContent = text;
+        el.className = 'msg ' + type;
+        el.style.display = 'block';
+    }
+
+    function escapeHtml(text) {
+        if (text == null) return '';
+        const div = document.createElement('div');
+        div.textContent = text;
+        return div.innerHTML;
+    }
+
+    load();
+</script>
+</body>
+</html>
