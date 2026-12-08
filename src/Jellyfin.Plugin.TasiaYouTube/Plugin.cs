@@ -50,11 +50,64 @@ public class Plugin : BasePlugin<PluginConfiguration>, IHasWebPages, IPluginServ
     /// <summary>
     /// Parameterless constructor required by Jellyfin 12.x plugin discovery
     /// (PluginManager.RegisterServices uses Activator.CreateInstance(type)).
+    /// Creates minimal stub implementations of IApplicationPaths and IXmlSerializer
+    /// because BasePlugin<TConfigurationType> dereferences applicationPaths in its ctor.
     /// </summary>
     public Plugin()
-        : base(null!, null!)
+        : base(new StubApplicationPaths(), new StubXmlSerializer())
     {
         Instance = this;
+    }
+
+    private sealed class StubApplicationPaths : IApplicationPaths
+    {
+        public string BackupPath => string.Empty;
+        public string CachePath => string.Empty;
+        public string ConfigurationDirectoryPath => string.Empty;
+        public string ConfigPath => string.Empty;
+        public string DataPath => string.Empty;
+        public string ImageCachePath => string.Empty;
+        public string LogDirectoryPath => string.Empty;
+        public string LogPath => string.Empty;
+        public string MediaPath => string.Empty;
+        public string PluginsPath => string.Empty;
+        public string PluginConfigurationsPath => string.Empty;
+        public string ProgramDataPath => string.Empty;
+        public string ProgramSystemPath => string.Empty;
+        public string RootPath => string.Empty;
+        public string SystemConfigurationFilePath => string.Empty;
+        public string TempDirectory => string.Empty;
+        public string TranscodingPath => string.Empty;
+        public string TrickplayPath => string.Empty;
+        public string VirtualDataPath => string.Empty;
+        public string WebPath => string.Empty;
+        public string[] BookPaths => Array.Empty<string>();
+        public string[] CollectionPaths => Array.Empty<string>();
+        public string[] HomeVideosPaths => Array.Empty<string>();
+        public string[] MetadataPaths => Array.Empty<string>();
+        public string[] MixedPaths => Array.Empty<string>();
+        public string[] MoviePaths => Array.Empty<string>();
+        public string[] MusicPaths => Array.Empty<string>();
+        public string[] MusicVideoPaths => Array.Empty<string>();
+        public string[] PhotoPaths => Array.Empty<string>();
+        public string[] TelevisionPaths => Array.Empty<string>();
+        public string[] TrailerPaths => Array.Empty<string>();
+        public void MakeSanityCheckOrThrow() { }
+        public void CreateAndCheckMarker(string path, string marker, bool required) { }
+    }
+
+    private sealed class StubXmlSerializer : IXmlSerializer
+    {
+        public void SerializeToFile<T>(T valueToSerialize, string filename) { }
+        public string SerializeToString<T>(T valueToSerialize) => string.Empty;
+        public string SerializeToString(object value) => string.Empty;
+        public void SerializeToStream(object value, Stream stream) { }
+        public void SerializeToFile(object value, string filename) { }
+        public T DeserializeFromString<T>(string value) => default!;
+        public object DeserializeFromString(string value, Type type) => default!;
+        public object DeserializeFromStream(Type type, Stream stream) => default!;
+        public object DeserializeFromFile(Type type, string filename) => default!;
+        public object DeserializeFromBytes(Type type, byte[] bytes) => default!;
     }
 
     /// <inheritdoc />
