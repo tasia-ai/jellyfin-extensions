@@ -89,7 +89,8 @@ dotnet publish src/Jellyfin.Plugin.TasiaYouTube/Jellyfin.Plugin.TasiaYouTube.csp
 ### Plugin Repository Installation
 
 1. In Jellyfin Dashboard, go to **Plugins** > **Plugin Repositories**.
-2. Add the repository URL pointing to `repository/manifest.json`.
+2. Add the repository URL:
+   `https://raw.githubusercontent.com/tasia-ai/jellyfin-extensions/main/repository/manifest.json`
 3. Browse the plugin catalog and install **Tasia WebDAV** and/or **Tasia YouTube Browser**.
 4. Restart the Jellyfin server.
 

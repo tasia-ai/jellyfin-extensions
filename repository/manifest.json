@@ -1,36 +1,40 @@
-{
-  "Plugins": [
-    {
-      "Name": "Tasia WebDAV",
-      "Id": "5f637190-c5bb-4391-9cd7-37dc53f2335d",
-      "Version": "1.0.0",
-      "AssemblyName": "Jellyfin.Plugin.TasiaWebDav",
-      "DownloadUrl": "https://raw.githubusercontent.com/tasia-ai/jellyfin-extensions/master/repository/Tasia.WebDav.1.0.0.zip",
-      "Checksum": "a35fa34e5a678b62d45858869bf7c23e",
-      "ChecksumType": "md5",
-      "Description": "Native WebDAV client plugin for Jellyfin. Access media stored on remote WebDAV servers with Basic/Digest authentication, directory browsing, authenticated streaming, caching, and library integration.",
-      "WebsiteUrl": "https://github.com/tasia-ai/jellyfin-extensions",
-      "SourceCodeUrl": "https://github.com/tasia-ai/jellyfin-extensions",
-      "MinimumVersion": "10.10.0",
-      "MaximumVersion": "10.99.99",
-      "Categories": ["Media Sources", "File Management"],
-      "ChangeLog": "Initial release"
-    },
-    {
-      "Name": "Tasia YouTube Browser",
-      "Id": "e4b3653f-abf2-4345-80d5-409ef67383fd",
-      "Version": "1.0.0",
-      "AssemblyName": "Jellyfin.Plugin.TasiaYouTube",
-      "DownloadUrl": "https://raw.githubusercontent.com/tasia-ai/jellyfin-extensions/master/repository/Tasia.YouTube.1.0.0.zip",
-      "Checksum": "7c8ccaeaae1104ec5130655c60cd446c",
-      "ChecksumType": "md5",
-      "Description": "YouTube media discovery and browsing plugin for Jellyfin. Uses the official YouTube Data API v3 and embedded player. Per-user favorites, bookmarks, search history, and recently opened videos.",
-      "WebsiteUrl": "https://github.com/tasia-ai/jellyfin-extensions",
-      "SourceCodeUrl": "https://github.com/tasia-ai/jellyfin-extensions",
-      "MinimumVersion": "10.10.0",
-      "MaximumVersion": "10.99.99",
-      "Categories": ["Media Sources", "Web Content"],
-      "ChangeLog": "Initial release"
-    }
-  ]
-}
+[
+  {
+    "category": "Media Sources",
+    "description": "Native WebDAV client plugin for Jellyfin. Access media stored on remote WebDAV servers with Basic/Digest authentication, directory browsing, authenticated streaming, caching, and library integration.",
+    "guid": "5f637190-C5BB-4391-9CD7-37DC53F2335D",
+    "imageUrl": "https://raw.githubusercontent.com/tasia-ai/jellyfin-extensions/main/repository/icon-webdav.png",
+    "name": "Tasia WebDAV",
+    "overview": "Connect Jellyfin to remote WebDAV servers. Supports unlimited connections, Basic/Digest/anonymous/token auth, encrypted credentials, HTTP Range streaming, directory cache, background sync, and read-only remote media access.",
+    "owner": "tasia-ai",
+    "versions": [
+      {
+        "changelog": "## [1.0.0] - 2026-12-08\n\n### Features\n- Native WebDAV client plugin for Jellyfin\n- Unlimited WebDAV connections with Basic, Digest, anonymous, and token auth\n- AES-256-GCM encrypted credential storage\n- PROPFIND directory enumeration with recursive scanning\n- HTTP Range requests for Direct Play, Direct Stream, and seeking\n- Authenticated plugin-managed streaming endpoint (no credentials in URLs)\n- Directory listing cache with configurable expiration\n- Background synchronization via Jellyfin scheduled tasks\n- Connection testing, diagnostics, enable/disable\n- Path traversal protection, TLS validation, redirect validation\n- Read-only remote access; library removal does not delete remote files\n",
+        "checksum": "a35fa34e5a678b62d45858869bf7c23e",
+        "sourceUrl": "https://github.com/tasia-ai/jellyfin-extensions/raw/main/repository/Tasia.WebDav.1.0.0.zip",
+        "targetAbi": "10.10.7.0",
+        "timestamp": "2026-12-08T01:00:00Z",
+        "version": "1.0.0"
+      }
+    ]
+  },
+  {
+    "category": "Web Content",
+    "description": "YouTube media discovery and browsing plugin for Jellyfin. Uses the official YouTube Data API v3 and embedded player. Per-user favorites, bookmarks, search history, and recently opened videos.",
+    "guid": "e4b3653f-ABF2-4345-80D5-409EF67383FD",
+    "imageUrl": "https://raw.githubusercontent.com/tasia-ai/jellyfin-extensions/main/repository/icon-youtube.png",
+    "name": "Tasia YouTube Browser",
+    "overview": "Browse YouTube from Jellyfin Web. Keyword search, channel and playlist browsing, video thumbnails, durations, pagination, search history, favorites, bookmarks, recently opened videos, and embedded playback via the official YouTube iframe API.",
+    "owner": "tasia-ai",
+    "versions": [
+      {
+        "changelog": "## [1.0.0] - 2026-12-08\n\n### Features\n- YouTube Data API v3 discovery (search, channels, playlists)\n- Official YouTube embedded player for playback\n- Keyword search with pagination\n- Channel and playlist browsing\n- YouTube URL parsing and video ID extraction\n- Embeddability checks with external playback fallback\n- Per-user favorites, bookmarks, search history, recently opened videos\n- Admin configuration page with API connection test\n- API key encrypted at rest; users never see secrets\n- Search rate limits and user/group access restrictions\n- Dark and light theme compatible, responsive layout\n",
+        "checksum": "7c8ccaeaae1104ec5130655c60cd446c",
+        "sourceUrl": "https://github.com/tasia-ai/jellyfin-extensions/raw/main/repository/Tasia.YouTube.1.0.0.zip",
+        "targetAbi": "10.10.7.0",
+        "timestamp": "2026-12-08T01:00:00Z",
+        "version": "1.0.0"
+      }
+    ]
+  }
+]
