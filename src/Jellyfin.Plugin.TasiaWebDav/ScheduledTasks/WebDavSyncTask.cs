@@ -68,14 +68,7 @@ public class WebDavSyncTask : IScheduledTask
 
     public IEnumerable<TaskTriggerInfo> GetDefaultTriggers()
     {
-        // Run every sync interval (configurable), defaulting to every 2 hours.
-        return new[]
-        {
-            new TaskTriggerInfo
-            {
-                Type = TaskTriggerInfoType.IntervalTrigger,
-                IntervalTicks = TimeSpan.FromHours(2).Ticks
-            }
-        };
+        // No automatic sync schedule - users trigger sync manually via the dashboard.
+        return Array.Empty<TaskTriggerInfo>();
     }
 }
