@@ -26,10 +26,10 @@
   </ItemGroup>
 
   <ItemGroup>
-    <None Remove="Web\configPage.html" />
-    <EmbeddedResource Include="Web\configPage.html" />
-    <None Remove="Web\browsePage.html" />
-    <EmbeddedResource Include="Web\browsePage.html" />
+    <None Remove="Web/configPage.html" />
+    <EmbeddedResource Include="Web/configPage.html" />
+    <None Remove="Web/browsePage.html" />
+    <EmbeddedResource Include="Web/browsePage.html" />
   </ItemGroup>
 
 </Project>
