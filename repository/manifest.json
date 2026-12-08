@@ -10,7 +10,7 @@
     "versions": [
       {
         "changelog": "## [1.0.0] - 2026-12-08\n\n### Features\n- Native WebDAV client plugin for Jellyfin 12\n- Unlimited WebDAV connections with Basic, Digest, anonymous, and token auth\n- AES-256-GCM encrypted credential storage\n- PROPFIND directory enumeration with recursive scanning\n- HTTP Range requests for Direct Play, Direct Stream, and seeking\n- Authenticated plugin-managed streaming endpoint (no credentials in URLs)\n- Directory listing cache with configurable expiration\n- Background synchronization via Jellyfin scheduled tasks\n- Connection testing, diagnostics, enable/disable\n- Path traversal protection, TLS validation, redirect validation\n- Read-only remote access; library removal does not delete remote files\n",
-        "checksum": "bd2e5f3d80645016b69c3052f66b54af",
+        "checksum": "ef4e1fd96966441f1f09126108f4ce69",
         "sourceUrl": "https://github.com/tasia-ai/jellyfin-extensions/raw/main/repository/Tasia.WebDav.1.0.0.zip",
         "targetAbi": "12.4.0.0",
         "timestamp": "2026-12-08T11:00:00Z",
@@ -45,7 +45,7 @@
       },
       {
         "changelog": "## [1.0.1] - 2026-12-08\n\n### Fixes\n- Fixed parameterless constructor for Jellyfin 12.x plugin discovery\n- Fixed DI registration of Plugin instance for YouTubeCacheCleanupTask\n- Both plugins now load successfully on Jellyfin 12.4.0\n",
-        "checksum": "3196a027931047d47f642b282727250b",
+        "checksum": "46b278134971c6580e146043a8abe9df",
         "sourceUrl": "https://github.com/tasia-ai/jellyfin-extensions/raw/main/repository/Tasia.YouTube.1.0.1.zip",
         "targetAbi": "12.4.0.0",
         "timestamp": "2026-12-08T12:00:00Z",

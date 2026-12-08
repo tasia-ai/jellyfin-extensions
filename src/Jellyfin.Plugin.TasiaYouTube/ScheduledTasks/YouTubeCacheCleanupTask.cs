@@ -41,12 +41,7 @@ public class YouTubeCacheCleanupTask : IScheduledTask
 
     public IEnumerable<TaskTriggerInfo> GetDefaultTriggers()
     {
-        return new[]
-        {
-            new TaskTriggerInfo
-            {
-                IntervalTicks = TimeSpan.FromHours(24).Ticks
-            }
-        };
+        // No automatic sync schedule - users trigger sync manually via the dashboard.
+        return Array.Empty<TaskTriggerInfo>();
     }
 }
