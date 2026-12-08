@@ -1,12 +1,13 @@
 using System;
 using System.Linq;
 using System.Threading.Tasks;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Jellyfin.Plugin.TasiaYouTube.Configuration;
 using Jellyfin.Plugin.TasiaYouTube.Models;
 using Jellyfin.Plugin.TasiaYouTube.Security;
 using Jellyfin.Plugin.TasiaYouTube.Services;
-using MediaBrowser.Controller.Session;
+using MediaBrowser.Common.Api;
 
 namespace Jellyfin.Plugin.TasiaYouTube.Controllers;
 
@@ -15,65 +16,44 @@ namespace Jellyfin.Plugin.TasiaYouTube.Controllers;
 /// </summary>
 [ApiController]
 [Route("TasiaYouTube/Api")]
+[Authorize]
 public class YouTubeApiController : ControllerBase
 {
     private readonly YouTubeService _youTubeService;
     private readonly YouTubeStorage _storage;
     private readonly IYouTubeAuthorization _authorization;
     private readonly Plugin _plugin;
-    private readonly ISessionManager _sessionManager;
 
     public YouTubeApiController(
         Plugin plugin,
         YouTubeService youTubeService,
         YouTubeStorage storage,
-        IYouTubeAuthorization authorization,
-        ISessionManager sessionManager)
+        IYouTubeAuthorization authorization)
     {
         _plugin = plugin;
         _youTubeService = youTubeService;
         _storage = storage;
         _authorization = authorization;
-        _sessionManager = sessionManager;
     }
 
     private string? GetUserId()
     {
-        return YouTubeAuthorization.GetUserId(HttpContext, _sessionManager);
-    }
-
-    private IActionResult RequireUser(out string? userId)
-    {
-        userId = GetUserId();
-        if (userId == null)
-        {
-            return Unauthorized(new { error = "Authentication required." });
-        }
-
-        var ok = _authorization.CanAccess(userId, out var error);
-        if (!ok)
-        {
-            return Unauthorized(new { error });
-        }
-
-        return Ok(); // placeholder, not used
+        return YouTubeAuthorization.GetUserId(HttpContext);
     }
 
     /// <summary>
-    /// Tests the YouTube API connection (admin only).
+    /// Tests the YouTube API connection. Administrators only.
     /// </summary>
     [HttpPost("test")]
+    [Authorize(Policy = Policies.RequiresElevation)]
     public async Task<IActionResult> TestConnection()
     {
-        var userId = GetUserId();
-        if (userId == null) return Unauthorized(new { error = "Authentication required." });
-
         var result = await _youTubeService.TestConnectionAsync(HttpContext.RequestAborted);
         return Ok(new { result.Success, result.Status, result.ErrorMessage, result.Message });
     }
 
     /// <summary>
-    /// Searches YouTube for videos, channels, and playlists.
+    /// Searches YouTube for videos, channels, and playlists. Authenticated users only.
     /// </summary>
     [HttpGet("search")]
     public async Task<IActionResult> Search(
@@ -99,7 +79,7 @@ public class YouTubeApiController : ControllerBase
     }
 
     /// <summary>
-    /// Gets a single video's details.
+    /// Gets a single video's details. Authenticated users only.
     /// </summary>
     [HttpGet("video/{videoId}")]
     public async Task<IActionResult> GetVideo(string videoId)
@@ -129,7 +109,7 @@ public class YouTubeApiController : ControllerBase
     }
 
     /// <summary>
-    /// Gets a channel's details.
+    /// Gets a channel's details. Authenticated users only.
     /// </summary>
     [HttpGet("channel/{channelId}")]
     public async Task<IActionResult> GetChannel(string channelId)
@@ -153,7 +133,7 @@ public class YouTubeApiController : ControllerBase
     }
 
     /// <summary>
-    /// Gets a playlist and its videos.
+    /// Gets a playlist and its videos. Authenticated users only.
     /// </summary>
     [HttpGet("playlist/{playlistId}")]
     public async Task<IActionResult> GetPlaylist(string playlistId, int maxResults = 25, string? pageToken = null)
@@ -174,7 +154,7 @@ public class YouTubeApiController : ControllerBase
     }
 
     /// <summary>
-    /// Extracts a video ID from a YouTube URL.
+    /// Extracts a video ID from a YouTube URL. Authenticated users only.
     /// </summary>
     [HttpGet("extract-video-id")]
     public IActionResult ExtractVideoId(string url)
@@ -193,7 +173,7 @@ public class YouTubeApiController : ControllerBase
     }
 
     /// <summary>
-    /// Adds a video to favorites.
+    /// Adds a video to favorites. Authenticated users only.
     /// </summary>
     [HttpPost("favorites/{videoId}")]
     public IActionResult AddFavorite(string videoId)
@@ -206,7 +186,7 @@ public class YouTubeApiController : ControllerBase
     }
 
     /// <summary>
-    /// Removes a video from favorites.
+    /// Removes a video from favorites. Authenticated users only.
     /// </summary>
     [HttpDelete("favorites/{videoId}")]
     public IActionResult RemoveFavorite(string videoId)
@@ -219,7 +199,7 @@ public class YouTubeApiController : ControllerBase
     }
 
     /// <summary>
-    /// Gets a user's favorites.
+    /// Gets a user's favorites. Authenticated users only.
     /// </summary>
     [HttpGet("favorites")]
     public IActionResult GetFavorites()
@@ -231,7 +211,7 @@ public class YouTubeApiController : ControllerBase
     }
 
     /// <summary>
-    /// Adds a video to bookmarks.
+    /// Adds a video to bookmarks. Authenticated users only.
     /// </summary>
     [HttpPost("bookmarks/{videoId}")]
     public IActionResult AddBookmark(string videoId)
@@ -244,7 +224,7 @@ public class YouTubeApiController : ControllerBase
     }
 
     /// <summary>
-    /// Gets a user's bookmarks.
+    /// Gets a user's bookmarks. Authenticated users only.
     /// </summary>
     [HttpGet("bookmarks")]
     public IActionResult GetBookmarks()
@@ -256,7 +236,7 @@ public class YouTubeApiController : ControllerBase
     }
 
     /// <summary>
-    /// Gets a user's search history.
+    /// Gets a user's search history. Authenticated users only.
     /// </summary>
     [HttpGet("history/search")]
     public IActionResult GetSearchHistory()
@@ -268,7 +248,7 @@ public class YouTubeApiController : ControllerBase
     }
 
     /// <summary>
-    /// Clears a user's search history.
+    /// Clears a user's search history. Authenticated users only.
     /// </summary>
     [HttpDelete("history/search")]
     public IActionResult ClearSearchHistory()
@@ -281,7 +261,7 @@ public class YouTubeApiController : ControllerBase
     }
 
     /// <summary>
-    /// Sets whether history is enabled for a user.
+    /// Sets whether history is enabled for a user. Authenticated users only.
     /// </summary>
     [HttpPost("history/enabled")]
     public IActionResult SetHistoryEnabled([FromBody] bool enabled)
@@ -294,7 +274,7 @@ public class YouTubeApiController : ControllerBase
     }
 
     /// <summary>
-    /// Gets whether history is enabled for a user.
+    /// Gets whether history is enabled for a user. Authenticated users only.
     /// </summary>
     [HttpGet("history/enabled")]
     public IActionResult GetHistoryEnabled()
@@ -306,7 +286,7 @@ public class YouTubeApiController : ControllerBase
     }
 
     /// <summary>
-    /// Gets a user's recently opened videos.
+    /// Gets a user's recently opened videos. Authenticated users only.
     /// </summary>
     [HttpGet("history/recent")]
     public IActionResult GetRecentlyOpened()
@@ -318,7 +298,7 @@ public class YouTubeApiController : ControllerBase
     }
 
     /// <summary>
-    /// Gets a user's saved playlists.
+    /// Gets a user's saved playlists. Authenticated users only.
     /// </summary>
     [HttpGet("playlists/saved")]
     public IActionResult GetSavedPlaylists()
@@ -330,7 +310,7 @@ public class YouTubeApiController : ControllerBase
     }
 
     /// <summary>
-    /// Gets plugin configuration (non-sensitive).
+    /// Gets plugin configuration (non-sensitive). Authenticated users only.
     /// </summary>
     [HttpGet("config")]
     public IActionResult GetConfig()
@@ -346,14 +326,12 @@ public class YouTubeApiController : ControllerBase
     }
 
     /// <summary>
-    /// Saves global plugin settings.
+    /// Saves global plugin settings. Administrators only.
     /// </summary>
     [HttpPost("settings")]
+    [Authorize(Policy = Policies.RequiresElevation)]
     public IActionResult SaveSettings([FromBody] SettingsDto dto)
     {
-        var userId = GetUserId();
-        if (userId == null) return Unauthorized(new { error = "Authentication required." });
-
         _plugin.Configuration.MetadataCacheExpirationMinutes = dto.CacheExpirationMinutes ?? 1440;
         _plugin.Configuration.SearchRateLimitPerMinute = dto.SearchRateLimitPerMinute ?? 30;
         _plugin.Configuration.UserHistoryEnabledByDefault = dto.UserHistoryEnabledByDefault ?? true;
@@ -362,21 +340,34 @@ public class YouTubeApiController : ControllerBase
     }
 
     /// <summary>
-    /// Saves YouTube API configuration.
+    /// Saves YouTube API configuration. Administrators only.
+    /// Sensitive values are encrypted before persistence.
+    /// Existing credentials are preserved when configuration fields are left unchanged.
     /// </summary>
     [HttpPost("apiconfig")]
+    [Authorize(Policy = Policies.RequiresElevation)]
     public IActionResult SaveApiConfig([FromBody] ApiConfigDto dto)
     {
-        var userId = GetUserId();
-        if (userId == null) return Unauthorized(new { error = "Authentication required." });
+        var protector = CredentialProtector.Current;
 
-        _plugin.Configuration.ApiKey = dto.ApiKey;
-        _plugin.Configuration.ClientId = dto.ClientId;
-        _plugin.Configuration.ClientSecret = dto.ClientSecret;
+        // Preserve existing credentials when fields are left unchanged (null or empty).
+        if (!string.IsNullOrEmpty(dto.ApiKey))
+        {
+            _plugin.Configuration.ApiKey = protector.Encrypt(dto.ApiKey);
+        }
+        if (!string.IsNullOrEmpty(dto.ClientId))
+        {
+            _plugin.Configuration.ClientId = protector.Encrypt(dto.ClientId);
+        }
+        if (!string.IsNullOrEmpty(dto.ClientSecret))
+        {
+            _plugin.Configuration.ClientSecret = protector.Encrypt(dto.ClientSecret);
+        }
+
         _plugin.SaveConfiguration();
 
         // Update the service's cached API key
-        _youTubeService.ApiKey = dto.ApiKey;
+        _youTubeService.ApiKey = _plugin.Configuration.ApiKey;
 
         return Ok();
     }

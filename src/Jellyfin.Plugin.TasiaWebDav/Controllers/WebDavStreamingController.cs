@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Jellyfin.Plugin.TasiaWebDav.Security;
 using Jellyfin.Plugin.TasiaWebDav.Services;
@@ -16,6 +17,7 @@ namespace Jellyfin.Plugin.TasiaWebDav.Controllers;
 /// </summary>
 [ApiController]
 [Route("webdav")]
+[Authorize]
 public class WebDavStreamingController : ControllerBase
 {
     private readonly ConnectionManager _connectionManager;
@@ -34,15 +36,21 @@ public class WebDavStreamingController : ControllerBase
 
     /// <summary>
     /// Streams a byte range of a WebDAV media file.
+    /// Requires authentication and library access to the requested media item.
     /// </summary>
     /// <param name="connectionId">The WebDAV connection identifier.</param>
     /// <param name="filePath">The URL-encoded relative file path.</param>
+    /// <param name="mediaItemId">The Jellyfin library item ID for permission validation.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
     [HttpGet("stream/{connectionId}/{*filePath}")]
-    public async Task<IActionResult> Stream(Guid connectionId, string filePath, CancellationToken cancellationToken)
+    public async Task<IActionResult> Stream(
+        Guid connectionId,
+        string filePath,
+        [FromQuery] string mediaItemId,
+        CancellationToken cancellationToken)
     {
         // Authorize the request against Jellyfin's user/library permission model.
-        if (!_authorization.CanAccessStream(HttpContext, connectionId, out var userId, out var error))
+        if (!_authorization.CanAccessStream(HttpContext, connectionId, mediaItemId, out var userId, out var error))
         {
             return Unauthorized(new { error });
         }
@@ -96,11 +104,20 @@ public class WebDavStreamingController : ControllerBase
 
     /// <summary>
     /// Probes a media file for stream metadata (used by Jellyfin media probing).
+    /// Requires authentication and library access to the requested media item.
     /// </summary>
+    /// <param name="connectionId">The WebDAV connection identifier.</param>
+    /// <param name="filePath">The URL-encoded relative file path.</param>
+    /// <param name="mediaItemId">The Jellyfin library item ID for permission validation.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
     [HttpGet("probe/{connectionId}/{*filePath}")]
-    public async Task<IActionResult> Probe(Guid connectionId, string filePath, CancellationToken cancellationToken)
+    public async Task<IActionResult> Probe(
+        Guid connectionId,
+        string filePath,
+        [FromQuery] string mediaItemId,
+        CancellationToken cancellationToken)
     {
-        if (!_authorization.CanAccessStream(HttpContext, connectionId, out _, out var error))
+        if (!_authorization.CanAccessStream(HttpContext, connectionId, mediaItemId, out _, out var error))
         {
             return Unauthorized(new { error });
         }

@@ -110,32 +110,14 @@
     </div>
 
     <script>
-        // --- Jellyfin authentication helpers ---
-        function getAuthToken() {
-            const urlParams = new URLSearchParams(window.location.search);
-            const token = urlParams.get('token') || urlParams.get('access_token');
-            if (token) return token;
-            const storageKeys = ['accessToken', 'access_token', 'jellyfin_access_token', 'sessionId', 'token'];
-            for (const key of storageKeys) {
-                const val = localStorage.getItem(key) || sessionStorage.getItem(key);
-                if (val) return val;
-            }
-            return null;
-        }
-
-        function getAuthHeaders() {
-            const token = getAuthToken();
-            const headers = {};
-            if (token) {
-                headers['Authorization'] = 'MediaBrowser Token="' + token + '"';
-            }
-            return headers;
-        }
-
+        // --- Jellyfin authenticated API client ---
+        // Uses fetch with credentials: 'include' so the browser sends the session cookie
+        // automatically. No token is extracted from URL parameters, localStorage, or
+        // sessionStorage — that would be speculative and insecure.
         async function apiFetch(path, options = {}) {
-            const baseUrl = window.location.protocol + '//' + window.location.host;
+            const baseUrl = window.location.origin;
             const url = path.startsWith('http') ? path : baseUrl + '/TasiaYouTube/Api' + path;
-            options.headers = { ...getAuthHeaders(), ...(options.headers || {}) };
+            options.credentials = 'include';
             const r = await fetch(url, options);
             if (r.status === 401) {
                 showError('Session expired. Please log in to Jellyfin again.');
@@ -171,19 +153,6 @@
         const infoEl = document.getElementById('infoMsg');
         const player = document.getElementById('videoPlayer');
         const playerFrame = document.getElementById('playerFrame');
-
-        async function get(path) {
-            const r = await fetch('/TasiaYouTube/Api' + path);
-            if (!r.ok) throw new Error('API error: ' + r.status);
-            return await r.json();
-        }
-
-        async function post(path, body = null) {
-            const opts = { method: 'POST' };
-            if (body) { opts.headers = { 'Content-Type': 'application/json' }; opts.body = JSON.stringify(body); }
-            const r = await fetch('/TasiaYouTube/Api' + path, opts);
-            return await r.json();
-        }
 
         function showError(msg) { errorEl.textContent = msg; errorEl.style.display = 'block'; infoEl.style.display = 'none'; }
         function showInfo(msg) { infoEl.textContent = msg; infoEl.style.display = 'block'; errorEl.style.display = 'none'; }

@@ -14,8 +14,9 @@ public interface IWebDavAuthorization
     /// </summary>
     /// <param name="context">The HTTP context.</param>
     /// <param name="connectionId">The WebDAV connection identifier.</param>
+    /// <param name="mediaItemId">The Jellyfin library item ID for the requested media (optional).</param>
     /// <param name="userId">The resolved user identifier, if authorized.</param>
     /// <param name="error">An error message, if not authorized.</param>
     /// <returns>True if authorized.</returns>
-    bool CanAccessStream(HttpContext context, Guid connectionId, out Guid? userId, out string? error);
+    bool CanAccessStream(HttpContext context, Guid connectionId, string mediaItemId, out Guid? userId, out string? error);
 }
