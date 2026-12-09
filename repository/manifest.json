@@ -31,6 +31,14 @@
         "targetAbi": "12.4.0.0",
         "timestamp": "2026-12-09T02:50:00Z",
         "version": "1.0.2"
+      },
+      {
+        "changelog": "## [1.0.4] - 2026-12-09\n\n### Fixes\n- Settings page could stay empty: API responses are now normalized across Jellyfin web versions and load errors are shown instead of a blank page\n- The page now lists the generated Jellyfin libraries with their folder paths and photo counts\n- Renamed settings DTO to avoid an OpenAPI schema conflict with the YouTube plugin\n\n### Features\n- Choose where a connection's libraries are placed: optional Library folder per connection, like media paths in Jellyfin libraries. Changing it moves the libraries and regenerates shortcuts in the new folder\n- Photo downloads are capped: photos are mirrored locally only up to a configurable per-connection limit (default 1024 MB, 0 = unlimited) and skipped when disk space runs low, so a large photo folder cannot fill the server drive. Photo downloading can be turned off in Global Settings\n",
+        "checksum": "93b1cec158bb010dd59e091005bf47d3",
+        "sourceUrl": "https://github.com/tasia-ai/jellyfin-extensions/raw/main/repository/Tasia.WebDav.1.0.4.zip",
+        "targetAbi": "12.4.0.0",
+        "timestamp": "2026-12-09T15:45:00Z",
+        "version": "1.0.4"
       }
     ]
   },
@@ -58,6 +66,14 @@
         "targetAbi": "12.4.0.0",
         "timestamp": "2026-12-08T12:00:00Z",
         "version": "1.0.1"
+      },
+      {
+        "changelog": "## [1.0.2] - 2026-12-09\n\n### Fixes\n- Renamed settings DTO to YouTubeSettingsDto to avoid an OpenAPI schema conflict with the Tasia WebDAV plugin\n",
+        "checksum": "4eabd1800273b07293eefd6a0707c3c6",
+        "sourceUrl": "https://github.com/tasia-ai/jellyfin-extensions/raw/main/repository/Tasia.YouTube.1.0.2.zip",
+        "targetAbi": "12.4.0.0",
+        "timestamp": "2026-12-09T15:30:00Z",
+        "version": "1.0.2"
       }
     ]
   }

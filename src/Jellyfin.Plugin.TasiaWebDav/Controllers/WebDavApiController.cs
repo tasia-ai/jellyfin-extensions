@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Security.Claims;
 using System.Threading.Tasks;
@@ -93,6 +94,7 @@ public class WebDavApiController : ControllerBase
             c.ConnectionTimeoutSeconds,
             c.MaxRetryAttempts,
             c.IsEnabled,
+            c.LibraryFolder,
             c.LastTestStatus,
             c.LastTestedAt,
             c.LastTestError
@@ -104,7 +106,7 @@ public class WebDavApiController : ControllerBase
     /// Only administrators may create WebDAV connections.
     /// </summary>
     [HttpPost("connections")]
-    public IActionResult SaveConnection([FromBody] WebDavConnectionDto dto)
+    public async Task<IActionResult> SaveConnection([FromBody] WebDavConnectionDto dto)
     {
         if (GetUserId() == null) return Unauthorized();
         if (!IsAdmin(HttpContext)) return Forbid();
@@ -136,6 +138,29 @@ public class WebDavApiController : ControllerBase
             return BadRequest(new { error = "Server URL is required." });
         }
 
+        // Optional local folder where this connection's libraries are placed,
+        // like choosing media paths for a Jellyfin library.
+        string? libraryFolder = null;
+        if (!string.IsNullOrWhiteSpace(dto.LibraryFolder))
+        {
+            var trimmed = dto.LibraryFolder.Trim();
+            if (!Path.IsPathRooted(trimmed))
+            {
+                return BadRequest(new { error = "Library folder must be an absolute path on the Jellyfin server (for example /config/data/my-library)." });
+            }
+
+            libraryFolder = Path.GetFullPath(trimmed);
+            var root = Path.GetPathRoot(libraryFolder) ?? string.Empty;
+            var segments = libraryFolder[root.Length..].Split(
+                [Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar],
+                StringSplitOptions.RemoveEmptyEntries);
+            if (segments.Length < 2 ||
+                string.Equals(libraryFolder, _strmLibrary.LibraryRoot, StringComparison.Ordinal))
+            {
+                return BadRequest(new { error = "Library folder must be a folder for this connection (library groups become subfolders of it), at least two levels deep." });
+            }
+        }
+
         var connection = new WebDavConnection
         {
             Id = dto.Id ?? Guid.NewGuid(),
@@ -155,8 +180,24 @@ public class WebDavApiController : ControllerBase
             CustomHeadersJson = dto.CustomHeadersJson,
             ConnectionTimeoutSeconds = dto.ConnectionTimeoutSeconds ?? 30,
             MaxRetryAttempts = dto.MaxRetryAttempts ?? 3,
-            IsEnabled = dto.IsEnabled ?? true
+            IsEnabled = dto.IsEnabled ?? true,
+            LibraryFolder = libraryFolder
         };
+
+        // When the chosen library folder changed, move the generated libraries:
+        // remove the Jellyfin libraries and files at the old folder first. The
+        // regeneration below rebuilds everything at the new folder.
+        if (existing != null)
+        {
+            var oldFolder = _strmLibrary.GetConnectionFolder(existing);
+            var newFolder = libraryFolder ?? _strmLibrary.GetDefaultConnectionFolder(connection.Id);
+            if (!string.Equals(Path.GetFullPath(oldFolder), Path.GetFullPath(newFolder), StringComparison.Ordinal))
+            {
+                // No per-library refresh here: the regeneration below queues a single scan.
+                await _strmLibrary.RemoveLibrariesAtFolderAsync(oldFolder, refreshLibrary: false).ConfigureAwait(false);
+                _strmLibrary.RemoveGeneratedFilesAtFolder(oldFolder);
+            }
+        }
 
         _connectionManager.SaveConnection(connection);
 
@@ -217,6 +258,7 @@ public class WebDavApiController : ControllerBase
             status.FolderPath,
             status.FolderExists,
             status.ShortcutCount,
+            status.PhotoCount,
             status.Libraries,
             streamBaseUrl = _plugin.Configuration.StreamBaseUrl,
             job
@@ -342,6 +384,8 @@ public class WebDavApiController : ControllerBase
             _plugin.Configuration.MaxTempCacheSizeMB,
             _plugin.Configuration.BackgroundSyncEnabled,
             _plugin.Configuration.BackgroundSyncIntervalMinutes,
+            _plugin.Configuration.DownloadPhotos,
+            _plugin.Configuration.PhotoDownloadLimitMb,
             streamBaseUrl = _plugin.Configuration.StreamBaseUrl
         });
     }
@@ -350,7 +394,7 @@ public class WebDavApiController : ControllerBase
     /// Only administrators may save global plugin settings.
     /// </summary>
     [HttpPost("settings")]
-    public IActionResult SaveSettings([FromBody] SettingsDto dto)
+    public IActionResult SaveSettings([FromBody] WebDavSettingsDto dto)
     {
         if (GetUserId() == null) return Unauthorized();
         if (!IsAdmin(HttpContext)) return Forbid();
@@ -358,6 +402,8 @@ public class WebDavApiController : ControllerBase
         _plugin.Configuration.MaxTempCacheSizeMB = dto.MaxTempCacheSizeMB ?? 1024;
         _plugin.Configuration.BackgroundSyncEnabled = dto.BackgroundSyncEnabled ?? true;
         _plugin.Configuration.BackgroundSyncIntervalMinutes = dto.BackgroundSyncIntervalMinutes ?? 120;
+        _plugin.Configuration.DownloadPhotos = dto.DownloadPhotos ?? true;
+        _plugin.Configuration.PhotoDownloadLimitMb = Math.Max(dto.PhotoDownloadLimitMb ?? 1024, 0);
         if (dto.StreamBaseUrl != null)
         {
             var trimmed = dto.StreamBaseUrl.Trim();
@@ -433,15 +479,18 @@ public class WebDavConnectionDto
     public int? ConnectionTimeoutSeconds { get; set; }
     public int? MaxRetryAttempts { get; set; }
     public bool? IsEnabled { get; set; }
+    public string? LibraryFolder { get; set; }
 }
 
-public class SettingsDto
+public class WebDavSettingsDto
 {
     public int? CacheExpirationMinutes { get; set; }
     public int? MaxTempCacheSizeMB { get; set; }
     public bool? BackgroundSyncEnabled { get; set; }
     public int? BackgroundSyncIntervalMinutes { get; set; }
     public string? StreamBaseUrl { get; set; }
+    public bool? DownloadPhotos { get; set; }
+    public int? PhotoDownloadLimitMb { get; set; }
 }
 
 /// <summary>

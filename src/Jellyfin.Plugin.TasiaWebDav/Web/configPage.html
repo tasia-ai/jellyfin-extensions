@@ -68,6 +68,16 @@
             <label>Public Jellyfin URL (used in generated links)</label>
             <input type="text" id="streamBaseUrl" placeholder="https://jellyfin.example.com" />
         </div>
+        <div>
+            <label style="display:block;margin-bottom:4px">Photo libraries</label>
+            <label><input type="checkbox" id="downloadPhotos" checked /> Download photos locally</label>
+            <p class="small">Jellyfin cannot show photos through .strm shortcuts, so photo files are copied to the server. Disable this to save disk space (photo libraries then stay empty).</p>
+        </div>
+        <div>
+            <label>Max downloaded photos per connection (MB)</label>
+            <input type="number" id="photoLimitMb" value="1024" min="0" />
+            <p class="small">Photos beyond this total size per connection are skipped, so a huge photo folder cannot fill the drive. 0 = unlimited. The server always keeps some free space in reserve.</p>
+        </div>
     </div>
     <button onclick="saveGlobalSettings()">Save Global Settings</button>
     <div id="globalMsg" class="msg"></div>
@@ -157,6 +167,13 @@
         </div>
     </div>
     <div class="row">
+        <div style="flex:1">
+            <label>Library folder (optional)</label>
+            <input type="text" id="connLibFolder" placeholder="Leave empty for the automatic folder" />
+            <p class="small">Local folder on the Jellyfin server where this connection's libraries are placed, like choosing a media path in Jellyfin libraries. Each top-level remote folder becomes a subfolder here. Changing it moves the libraries: shortcuts are regenerated in the new folder and the old Jellyfin libraries are removed.</p>
+        </div>
+    </div>
+    <div class="row">
         <button onclick="saveConnection()">Save Connection</button>
         <button type="button" class="secondary" onclick="hideConnectionForm()">Cancel</button>
         <button type="button" class="danger" id="deleteConnBtn" style="display:none" onclick="deleteConnection()">Delete</button>
@@ -185,36 +202,69 @@
         let editingId = null;
 
         // --- Jellyfin authenticated API client ---
+        // ApiClient.ajax resolves differently across Jellyfin web versions (a fetch
+        // Response in some, parsed JSON in others) and rejects with an error object
+        // carrying the HTTP status. Normalize all of it to { ok, status, json() } so
+        // callers never crash on a missing .json()/.ok and the page always renders.
         async function apiFetch(path, options = {}) {
             const url = ApiClient.getUrl('TasiaWebDav/Api' + path);
-            let r;
+            let status = 0;
+            let data = null;
             try {
-                r = await ApiClient.ajax({
+                const r = await ApiClient.ajax({
                     url,
                     type: options.method || 'GET',
                     data: options.body,
                     headers: { 'Accept': 'application/json; profile="CamelCase"', ...options.headers }
                 });
+                if (r && typeof r.text === 'function') {
+                    status = r.status;
+                    const text = await r.text();
+                    if (text) {
+                        try { data = JSON.parse(text); } catch (e) { data = null; }
+                    }
+                } else {
+                    status = 200;
+                    data = r === undefined ? null : r;
+                }
             } catch (error) {
                 if (!error || typeof error.status !== 'number') throw error;
-                r = error;
+                status = error.status;
+                if (error.response && typeof error.response === 'object') {
+                    data = error.response;
+                } else if (typeof error.responseText === 'string' && error.responseText) {
+                    try { data = JSON.parse(error.responseText); } catch (e) { data = null; }
+                }
             }
-            if (r.status === 401) {
+            if (status === 401) {
                 const el = document.getElementById('globalMsg') || document.getElementById('connMsg');
                 if (el) { el.textContent = 'Session expired. Please log in to Jellyfin again.'; el.className = 'msg error'; el.style.display = 'block'; }
                 throw new Error('Unauthorized');
             }
-            return r;
+            return {
+                ok: status >= 200 && status < 300,
+                status,
+                json: async () => data
+            };
         }
 
         async function load() {
-        await loadConnections();
-        await loadGlobalSettings();
-        await loadDiagnostics();
+            try { await loadConnections(); }
+            catch (e) { showMsg('globalMsg', 'Could not load connections: ' + (e && e.message ? e.message : e), 'error'); }
+            try { await loadGlobalSettings(); } catch (e) { /* settings are informational here */ }
+            try { await loadDiagnostics(); } catch (e) { /* diagnostics are informational here */ }
     }
 
     async function loadConnections() {
         const r = await apiFetch('/connections');
+        if (!r.ok) {
+            const j = await r.json().catch(() => null);
+            showMsg('globalMsg', 'Could not load connections (HTTP ' + r.status + ')' + (j && j.error ? ': ' + j.error : ''), 'error');
+            connections = [];
+            libraryStatuses = {};
+            renderConnections();
+            return;
+        }
         connections = await r.json();
         libraryStatuses = {};
         await Promise.all(connections.map(async c => {
@@ -249,6 +299,13 @@
                 const photos = (lib.libraries || []).reduce((sum, l) => sum + (l.photos || 0), 0);
                 libCell.textContent = libNames.join(', ') + ' (' + (lib.shortcutCount || 0) + ' items' +
                     (photos ? ', ' + photos + ' photos' : '') + ')';
+                const paths = (lib.libraries || []).map(l => l.folder).filter(Boolean);
+                if (paths.length) {
+                    const pathLine = document.createElement('div');
+                    pathLine.className = 'small';
+                    pathLine.textContent = paths.join(' · ');
+                    libCell.appendChild(pathLine);
+                }
             } else if (lib && lib.shortcutCount > 0) {
                 libCell.textContent = lib.shortcutCount + ' shortcuts, not in a library yet';
             } else {
@@ -318,6 +375,7 @@
         document.getElementById('connHeaders').value = '';
         document.getElementById('connTimeout').value = '30';
         document.getElementById('connRetries').value = '3';
+        document.getElementById('connLibFolder').value = '';
         document.getElementById('connMsg').style.display = 'none';
         document.getElementById('connectionForm').classList.remove('hidden');
     }
@@ -345,6 +403,7 @@
         document.getElementById('connHeaders').value = c.customHeadersJson || '';
         document.getElementById('connTimeout').value = c.connectionTimeoutSeconds || 30;
         document.getElementById('connRetries').value = c.maxRetryAttempts || 3;
+        document.getElementById('connLibFolder').value = c.libraryFolder || '';
         document.getElementById('connMsg').style.display = 'none';
         document.getElementById('connectionForm').classList.remove('hidden');
     }
@@ -364,6 +423,7 @@
             customHeadersJson: document.getElementById('connHeaders').value.trim(),
             connectionTimeoutSeconds: parseInt(document.getElementById('connTimeout').value) || 30,
             maxRetryAttempts: parseInt(document.getElementById('connRetries').value) || 3,
+            libraryFolder: document.getElementById('connLibFolder').value.trim() || null,
             isEnabled: true
         };
         if (!conn.name || !conn.serverUrl) {
@@ -462,7 +522,8 @@
                         'libraryMsg',
                         'Scanning: ' + (job.directoriesScanned || 0) + ' folders, ' +
                             (job.mediaFound || 0) + ' media files' +
-                            (photos ? ', ' + photos + ' photos downloaded' : '') + ', ' +
+                            (photos ? ', ' + photos + ' photos downloaded' : '') +
+                            (job.photosSkipped ? ', ' + job.photosSkipped + ' photos skipped (limit or no disk space)' : '') + ', ' +
                             (job.shortcutsWritten || 0) + ' shortcuts written… cards appear in Jellyfin as they are found.',
                         'info');
                     return;
@@ -514,15 +575,20 @@
         document.getElementById('bgSync').checked = s.backgroundSyncEnabled !== false;
         document.getElementById('syncInterval').value = s.backgroundSyncIntervalMinutes ?? 120;
         document.getElementById('streamBaseUrl').value = s.streamBaseUrl || '';
+        document.getElementById('downloadPhotos').checked = s.downloadPhotos !== false;
+        document.getElementById('photoLimitMb').value = s.photoDownloadLimitMb ?? 1024;
     }
 
     async function saveGlobalSettings() {
+        const photoLimitRaw = parseInt(document.getElementById('photoLimitMb').value);
         const s = {
             cacheExpirationMinutes: parseInt(document.getElementById('cacheExpiration').value) || 60,
             maxTempCacheSizeMB: parseInt(document.getElementById('maxTempCache').value) || 1024,
             backgroundSyncEnabled: document.getElementById('bgSync').checked,
             backgroundSyncIntervalMinutes: parseInt(document.getElementById('syncInterval').value) || 120,
-            streamBaseUrl: document.getElementById('streamBaseUrl').value.trim()
+            streamBaseUrl: document.getElementById('streamBaseUrl').value.trim(),
+            downloadPhotos: document.getElementById('downloadPhotos').checked,
+            photoDownloadLimitMb: Number.isNaN(photoLimitRaw) ? 1024 : photoLimitRaw
         };
         const r = await apiFetch('/settings', {
             method: 'POST',

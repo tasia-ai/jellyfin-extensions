@@ -67,9 +67,41 @@ public sealed class StrmLibraryService
     public string LibraryRoot => Path.Combine(_applicationPaths.DataPath, LibraryFolderName);
 
     /// <summary>
-    /// Gets the shortcut folder for one connection.
+    /// Gets the folder for one connection: the configured library folder when set,
+    /// otherwise the automatic folder under <see cref="LibraryRoot"/>.
     /// </summary>
-    public string GetConnectionFolder(Guid connectionId) => Path.Combine(LibraryRoot, connectionId.ToString("N"));
+    public string GetConnectionFolder(Guid connectionId)
+    {
+        var connection = _connectionManager.GetConnection(connectionId);
+        return connection == null
+            ? GetDefaultConnectionFolder(connectionId)
+            : GetConnectionFolder(connection);
+    }
+
+    /// <summary>
+    /// Gets the folder for one connection: the configured library folder when set,
+    /// otherwise the automatic folder under <see cref="LibraryRoot"/>.
+    /// </summary>
+    public string GetConnectionFolder(WebDavConnection connection)
+    {
+        var custom = NormalizeConfiguredFolder(connection.LibraryFolder);
+        return custom ?? GetDefaultConnectionFolder(connection.Id);
+    }
+
+    /// <summary>
+    /// Gets the automatic folder for one connection under <see cref="LibraryRoot"/>.
+    /// </summary>
+    public string GetDefaultConnectionFolder(Guid connectionId) => Path.Combine(LibraryRoot, connectionId.ToString("N"));
+
+    private static string? NormalizeConfiguredFolder(string? folder)
+    {
+        if (string.IsNullOrWhiteSpace(folder))
+        {
+            return null;
+        }
+
+        return Path.GetFullPath(folder.Trim());
+    }
 
     /// <summary>
     /// Returns the configured stream token, creating and saving one if needed.
@@ -207,6 +239,12 @@ public sealed class StrmLibraryService
             var progressIndex = 0;
             var shortcutCount = 0;
             var photoCount = 0;
+            var photoSkipped = 0;
+            var downloadPhotos = _plugin.Configuration.DownloadPhotos;
+            var photoLimitBytes = _plugin.Configuration.PhotoDownloadLimitMb > 0
+                ? (long)_plugin.Configuration.PhotoDownloadLimitMb * 1024 * 1024
+                : 0;
+            var mirroredBytes = downloadPhotos ? SumExistingPhotoBytes(connectionFolder) : 0;
 
             if (job != null)
             {
@@ -269,6 +307,7 @@ public sealed class StrmLibraryService
 
                 job.ShortcutsWritten = shortcutCount;
                 job.PhotosWritten = photoCount;
+                job.PhotosSkipped = photoSkipped;
                 job.Libraries = groups.Keys.Select(CreateLibraryInfoPreview).ToList();
             }
 
@@ -337,6 +376,13 @@ public sealed class StrmLibraryService
                     return;
                 }
 
+                if (!downloadPhotos)
+                {
+                    photoSkipped++;
+                    UpdateJobStats();
+                    return;
+                }
+
                 try
                 {
                     var directory = Path.GetDirectoryName(target.LocalPath);
@@ -353,6 +399,28 @@ public sealed class StrmLibraryService
                     }
                     else
                     {
+                        var size = photo.Size ?? 0;
+                        if (!PhotoDownloadBudget.CanDownload(mirroredBytes, size, photoLimitBytes))
+                        {
+                            photoSkipped++;
+                            UpdateJobStats();
+                            _logger.LogWarning(
+                                "Skipping photo {Path}: local photo download limit of {LimitMb} MB per connection reached",
+                                photo.RemotePath,
+                                _plugin.Configuration.PhotoDownloadLimitMb);
+                            return;
+                        }
+
+                        if (!HasFreeSpaceForPhoto(target.LocalPath, size))
+                        {
+                            photoSkipped++;
+                            UpdateJobStats();
+                            _logger.LogWarning(
+                                "Skipping photo {Path}: not enough free disk space on the server",
+                                photo.RemotePath);
+                            return;
+                        }
+
                         var client = _connectionManager.GetClient(connection);
                         var download = await client.GetRangeStreamAsync(photo.RemotePath, null, cancellationToken)
                             .ConfigureAwait(false);
@@ -366,6 +434,7 @@ public sealed class StrmLibraryService
 
                         File.Move(tempPath, target.LocalPath, overwrite: true);
                         written[target.LocalPath] = "changed";
+                        mirroredBytes += new FileInfo(target.LocalPath).Length;
                     }
 
                     photoCount++;
@@ -529,6 +598,7 @@ public sealed class StrmLibraryService
                 PhotoFiles = scan.ImageFiles.Count,
                 ShortcutsWritten = shortcutCount,
                 PhotosWritten = photoCount,
+                PhotosSkipped = photoSkipped,
                 ShortcutsChanged = changedCount,
                 Failed = failed,
                 Libraries = libraries,
@@ -539,6 +609,7 @@ public sealed class StrmLibraryService
             {
                 job.ShortcutsWritten = shortcutCount;
                 job.PhotosWritten = photoCount;
+                job.PhotosSkipped = photoSkipped;
                 job.MediaFound = scan.MediaFiles.Count;
                 job.PhotosFound = scan.ImageFiles.Count;
                 job.Libraries = libraries;
@@ -546,9 +617,10 @@ public sealed class StrmLibraryService
             }
 
             _logger.LogInformation(
-                "Tasia WebDAV: {Shortcuts} shortcuts and {Photos} photos for {Connection} in {Libraries} libraries ({Folder}); {Changed} new/changed, {Failed} failed, {Error}",
+                "Tasia WebDAV: {Shortcuts} shortcuts and {Photos} photos ({Skipped} skipped) for {Connection} in {Libraries} libraries ({Folder}); {Changed} new/changed, {Failed} failed, {Error}",
                 shortcutCount,
                 photoCount,
+                photoSkipped,
                 connection.Name,
                 libraries.Count,
                 connectionFolder,
@@ -561,6 +633,51 @@ public sealed class StrmLibraryService
         finally
         {
             _gate.Release();
+        }
+    }
+
+    private const long PhotoFreeSpaceReserveBytes = 256L * 1024 * 1024;
+
+    private static bool HasFreeSpaceForPhoto(string targetPath, long photoSize)
+    {
+        try
+        {
+            var root = Path.GetPathRoot(Path.GetFullPath(targetPath)) ?? "/";
+            var info = new DriveInfo(root);
+            return PhotoDownloadBudget.HasRoom(info.AvailableFreeSpace, photoSize, PhotoFreeSpaceReserveBytes);
+        }
+        catch (Exception)
+        {
+            // If free space cannot be determined, do not block the download;
+            // the per-connection size limit still applies.
+            return true;
+        }
+    }
+
+    private long SumExistingPhotoBytes(string connectionFolder)
+    {
+        if (!Directory.Exists(connectionFolder))
+        {
+            return 0;
+        }
+
+        try
+        {
+            long total = 0;
+            foreach (var file in Directory.EnumerateFiles(connectionFolder, "*", SearchOption.AllDirectories))
+            {
+                if (MediaExtensions.IsImage(file))
+                {
+                    total += new FileInfo(file).Length;
+                }
+            }
+
+            return total;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Could not measure existing mirrored photos in {Folder}", connectionFolder);
+            return 0;
         }
     }
 
@@ -621,11 +738,19 @@ public sealed class StrmLibraryService
     /// Removes the Jellyfin libraries that point at a connection's generated folders,
     /// but only when the generated folder is the library's only path.
     /// </summary>
-    public async Task RemoveLibrariesAsync(Guid connectionId)
+    public Task RemoveLibrariesAsync(Guid connectionId) => RemoveLibrariesAtFolderAsync(GetConnectionFolder(connectionId));
+
+    /// <summary>
+    /// Removes the Jellyfin libraries that point at the given generated folder,
+    /// but only when that folder is the library's only path.
+    /// </summary>
+    /// <param name="folder">The generated folder to remove libraries for.</param>
+    /// <param name="refreshLibrary">Whether to queue a library scan after each removal. Keep false when a regeneration queues one scan anyway.</param>
+    public async Task RemoveLibrariesAtFolderAsync(string folder, bool refreshLibrary = true)
     {
-        var folder = GetConnectionFolder(connectionId);
+        var fullFolder = Path.GetFullPath(folder);
         var libraries = _libraryManager.GetVirtualFolders(true)
-            .Where(v => v.Locations.Any(l => IsInsideFolder(Path.GetFullPath(l), folder)))
+            .Where(v => v.Locations.Any(l => IsInsideFolder(Path.GetFullPath(l), fullFolder)))
             .ToList();
 
         foreach (var library in libraries)
@@ -637,7 +762,7 @@ public sealed class StrmLibraryService
 
             try
             {
-                await _libraryManager.RemoveVirtualFolder(library.Name, refreshLibrary: true).ConfigureAwait(false);
+                await _libraryManager.RemoveVirtualFolder(library.Name, refreshLibrary: refreshLibrary).ConfigureAwait(false);
             }
             catch (Exception ex)
             {
@@ -649,22 +774,45 @@ public sealed class StrmLibraryService
     /// <summary>
     /// Deletes the generated shortcut tree for one connection.
     /// </summary>
-    public void RemoveGeneratedFiles(Guid connectionId)
+    public void RemoveGeneratedFiles(Guid connectionId) => RemoveGeneratedFilesAtFolder(GetConnectionFolder(connectionId));
+
+    /// <summary>
+    /// Deletes the generated shortcut tree at the given folder.
+    /// Refuses shallow paths (filesystem root or a single top-level folder) for safety.
+    /// </summary>
+    public void RemoveGeneratedFilesAtFolder(string folder)
     {
-        var folder = GetConnectionFolder(connectionId);
-        if (!Directory.Exists(folder))
+        var fullFolder = Path.GetFullPath(folder);
+        if (!Directory.Exists(fullFolder))
         {
+            return;
+        }
+
+        if (!IsDeletableGeneratedFolder(fullFolder))
+        {
+            _logger.LogWarning("Refusing to delete generated folder {Folder} because the path is too shallow", fullFolder);
             return;
         }
 
         try
         {
-            Directory.Delete(folder, recursive: true);
+            Directory.Delete(fullFolder, recursive: true);
         }
         catch (Exception ex)
         {
-            _logger.LogWarning(ex, "Could not remove generated shortcut folder {Folder}", folder);
+            _logger.LogWarning(ex, "Could not remove generated shortcut folder {Folder}", fullFolder);
         }
+    }
+
+    private static bool IsDeletableGeneratedFolder(string folder)
+    {
+        var full = Path.GetFullPath(folder);
+        var root = Path.GetPathRoot(full) ?? string.Empty;
+        var relative = full[root.Length..];
+        var segments = relative.Split(
+            [Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar],
+            StringSplitOptions.RemoveEmptyEntries);
+        return segments.Length >= 2;
     }
 
     /// <summary>
@@ -966,6 +1114,12 @@ public sealed class StrmJobState
 
     public int PhotosWritten { get; set; }
 
+    /// <summary>
+    /// Gets or sets the number of photos skipped because downloading is disabled,
+    /// the per-connection size limit was reached, or disk space was too low.
+    /// </summary>
+    public int PhotosSkipped { get; set; }
+
     public string FolderPath { get; set; } = string.Empty;
 
     public List<StrmLibraryInfo> Libraries { get; set; } = [];
@@ -987,6 +1141,12 @@ public sealed class StrmGenerationResult
     public int ShortcutsWritten { get; set; }
 
     public int PhotosWritten { get; set; }
+
+    /// <summary>
+    /// Gets or sets the number of photos skipped because downloading is disabled,
+    /// the per-connection size limit was reached, or disk space was too low.
+    /// </summary>
+    public int PhotosSkipped { get; set; }
 
     /// <summary>
     /// Gets or sets the number of shortcuts that were created or updated.
@@ -1014,4 +1174,34 @@ public sealed class StrmLibraryStatus
     public int PhotoCount { get; set; }
 
     public List<StrmLibraryInfo> Libraries { get; set; } = [];
+}
+
+/// <summary>
+/// Size-limit decisions for mirroring photos to local disk, kept separate so the
+/// rules can be unit tested without a running Jellyfin server.
+/// </summary>
+public static class PhotoDownloadBudget
+{
+    /// <summary>
+    /// Decides whether another photo may be downloaded without exceeding the
+    /// per-connection limit. A limit of 0 or less means unlimited.
+    /// </summary>
+    public static bool CanDownload(long currentBytes, long photoSize, long limitBytes)
+    {
+        if (limitBytes <= 0)
+        {
+            return true;
+        }
+
+        return currentBytes + Math.Max(photoSize, 0) <= limitBytes;
+    }
+
+    /// <summary>
+    /// Decides whether the drive has enough free space for a photo while keeping
+    /// the reserve free (room for Jellyfin itself, databases and other libraries).
+    /// </summary>
+    public static bool HasRoom(long availableFreeBytes, long photoSize, long reserveBytes)
+    {
+        return availableFreeBytes > Math.Max(photoSize, 0) + reserveBytes;
+    }
 }

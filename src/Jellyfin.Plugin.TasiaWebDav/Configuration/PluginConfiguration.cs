@@ -106,6 +106,14 @@ public class WebDavConnection
     public string? LastTestError { get; set; }
 
     /// <summary>
+    /// Gets or sets the local folder on the Jellyfin server where this connection's
+    /// generated libraries are placed (like a media path of a Jellyfin library).
+    /// Top-level remote folders become subfolders of it. When empty, an automatic
+    /// folder under the plugin data directory is used.
+    /// </summary>
+    public string? LibraryFolder { get; set; }
+
+    /// <summary>
     /// Gets the effective server URL including scheme and port.
     /// </summary>
     [XmlIgnore]
@@ -161,4 +169,19 @@ public class PluginConfiguration : BasePluginConfiguration
     /// Generated automatically; treat it as a secret.
     /// </summary>
     public string? StreamToken { get; set; }
+
+    /// <summary>
+    /// Gets or sets whether photos in photo libraries are downloaded (mirrored) to a
+    /// local folder. Jellyfin cannot display photos through .strm shortcuts, so the
+    /// files must be stored locally; disable this to avoid using local disk space
+    /// (photo libraries then stay empty).
+    /// </summary>
+    public bool DownloadPhotos { get; set; } = true;
+
+    /// <summary>
+    /// Gets or sets the maximum total size, in MB, of photos mirrored locally per
+    /// connection. Photos beyond this limit are skipped so a large photo folder
+    /// cannot fill the server drive. 0 means unlimited.
+    /// </summary>
+    public int PhotoDownloadLimitMb { get; set; } = 1024;
 }

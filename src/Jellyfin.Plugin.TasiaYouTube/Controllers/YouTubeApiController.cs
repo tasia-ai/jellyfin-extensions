@@ -328,7 +328,7 @@ public class YouTubeApiController : ControllerBase
     /// Saves global plugin settings. Administrators only.
     /// </summary>
     [HttpPost("settings")]
-    public IActionResult SaveSettings([FromBody] SettingsDto dto)
+    public IActionResult SaveSettings([FromBody] YouTubeSettingsDto dto)
     {
         if (GetUserId() == null) return Unauthorized();
         if (!_authorization.CanAdminister(HttpContext, out _)) return Forbid();
@@ -377,7 +377,7 @@ public class YouTubeApiController : ControllerBase
     }
 }
 
-public class SettingsDto
+public class YouTubeSettingsDto
 {
     public int? CacheExpirationMinutes { get; set; }
     public int? SearchRateLimitPerMinute { get; set; }
