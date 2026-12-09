@@ -47,6 +47,14 @@
         "targetAbi": "12.4.0.0",
         "timestamp": "2026-12-09T16:05:00Z",
         "version": "1.0.5"
+      },
+      {
+        "changelog": "## [1.0.6] - 2026-12-09\n\n### Fixes\n- A prepared-directory connection (for example RemotePath=/media/movies into /media/dav_movies) created one Jellyfin library per movie/series folder \u2014 potentially hundreds. New per-connection 'Single library' mode maps the whole prepared folder to one library; subfolders are just content folders\n- The obsolete-folder sweep no longer runs in single-library mode, so content subfolders are never deleted as 'old groups'\n\n### Features\n- Global 'Automatically create Jellyfin libraries' toggle: when off, the plugin only prepares files (.strm shortcuts and mirrored photos) and you create libraries yourself in Dashboard > Libraries pointing at the prepared folders\n",
+        "checksum": "26423c047f78d57760cf75e0eb01bf28",
+        "sourceUrl": "https://github.com/tasia-ai/jellyfin-extensions/raw/main/repository/Tasia.WebDav.1.0.6.zip",
+        "targetAbi": "12.4.0.0",
+        "timestamp": "2026-12-09T16:40:00Z",
+        "version": "1.0.6"
       }
     ]
   },

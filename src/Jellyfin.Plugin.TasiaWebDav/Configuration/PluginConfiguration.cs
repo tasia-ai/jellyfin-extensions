@@ -114,6 +114,14 @@ public class WebDavConnection
     public string? LibraryFolder { get; set; }
 
     /// <summary>
+    /// Gets or sets whether this connection maps to a single Jellyfin library
+    /// (the whole connection folder) instead of one library per top-level remote
+    /// folder. Use this for prepared directories such as /media/dav_movies, where
+    /// a remote subfolder is a movie or series, not a library.
+    /// </summary>
+    public bool SingleLibrary { get; set; }
+
+    /// <summary>
     /// Gets the effective server URL including scheme and port.
     /// </summary>
     [XmlIgnore]
@@ -184,4 +192,12 @@ public class PluginConfiguration : BasePluginConfiguration
     /// cannot fill the server drive. 0 means unlimited.
     /// </summary>
     public int PhotoDownloadLimitMb { get; set; } = 1024;
+
+    /// <summary>
+    /// Gets or sets whether generated folders are automatically registered as
+    /// Jellyfin libraries. When disabled the plugin only prepares files
+    /// (.strm shortcuts and mirrored photos) and the user creates libraries
+    /// manually in Dashboard > Libraries pointing at the prepared folders.
+    /// </summary>
+    public bool CreateLibrariesAutomatically { get; set; } = true;
 }

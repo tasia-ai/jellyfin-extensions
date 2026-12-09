@@ -245,6 +245,7 @@ public sealed class StrmLibraryService
                 ? (long)_plugin.Configuration.PhotoDownloadLimitMb * 1024 * 1024
                 : 0;
             var mirroredBytes = downloadPhotos ? SumExistingPhotoBytes(connectionFolder) : 0;
+            var effectiveCreateLibrary = createLibrary && _plugin.Configuration.CreateLibrariesAutomatically;
 
             if (job != null)
             {
@@ -263,14 +264,10 @@ public sealed class StrmLibraryService
                     return (false, string.Empty, string.Empty, string.Empty);
                 }
 
-                var group = segments.Length > 1 ? segments[0] : string.Empty;
+                var (group, innerPath) = ResolveGrouping(connection.SingleLibrary, relativePath);
                 var groupFolder = group.Length > 0
                     ? Path.Combine(connectionFolder, SanitizeSegment(group))
                     : connectionFolder;
-
-                var innerPath = segments.Length > 1
-                    ? string.Join('/', segments.Skip(1))
-                    : segments[0];
 
                 var localRelativePath = BuildLocalRelativePath(innerPath, shortcut);
                 if (localRelativePath == null)
@@ -371,7 +368,7 @@ public sealed class StrmLibraryService
                     return;
                 }
 
-                if (!IsPhotoGroup(target.Group))
+                if (!IsPhotoTarget(connection, target.Group))
                 {
                     return;
                 }
@@ -456,7 +453,7 @@ public sealed class StrmLibraryService
                 return new StrmLibraryInfo
                 {
                     Folder = groupFolder,
-                    CollectionType = GetCollectionType(group).ToString(),
+                    CollectionType = GetTargetCollectionType(connection, group).ToString(),
                     Name = BuildLibraryName(connection, group)
                 };
             }
@@ -506,7 +503,7 @@ public sealed class StrmLibraryService
 
             if (job != null)
             {
-                job.Phase = createLibrary ? "creating libraries" : "finishing";
+                job.Phase = effectiveCreateLibrary ? "creating libraries" : "finishing";
                 job.DirectoriesScanned = scan.DirectoriesScanned;
                 job.MediaFound = scan.MediaFiles.Count;
                 job.PhotosFound = scan.ImageFiles.Count;
@@ -533,11 +530,16 @@ public sealed class StrmLibraryService
                 StringComparer.OrdinalIgnoreCase);
             try
             {
-                foreach (var directory in Directory.EnumerateDirectories(connectionFolder))
+                // In single-library mode every subfolder is content (a movie or
+                // series folder), never an obsolete group folder: skip this sweep.
+                if (!connection.SingleLibrary)
                 {
-                    if (!expectedGroupFolders.Contains(Path.GetFullPath(directory)))
+                    foreach (var directory in Directory.EnumerateDirectories(connectionFolder))
                     {
-                        Directory.Delete(directory, recursive: true);
+                        if (!expectedGroupFolders.Contains(Path.GetFullPath(directory)))
+                        {
+                            Directory.Delete(directory, recursive: true);
+                        }
                     }
                 }
             }
@@ -546,7 +548,7 @@ public sealed class StrmLibraryService
                 _logger.LogWarning(ex, "Could not remove obsolete generated folders in {Folder}", connectionFolder);
             }
 
-            if (createLibrary)
+            if (effectiveCreateLibrary)
             {
                 await RemoveShadowingLibrariesAsync(connectionFolder, expectedGroupFolders).ConfigureAwait(false);
             }
@@ -563,12 +565,12 @@ public sealed class StrmLibraryService
                 {
                     Name = BuildLibraryName(connection, group),
                     Folder = groupFolder,
-                    CollectionType = GetCollectionType(group).ToString(),
+                    CollectionType = GetTargetCollectionType(connection, group).ToString(),
                     Shortcuts = groups[group].Count(p => p.EndsWith(".strm", StringComparison.OrdinalIgnoreCase)),
                     Photos = groups[group].Count(p => !p.EndsWith(".strm", StringComparison.OrdinalIgnoreCase))
                 };
 
-                if (createLibrary && (string.IsNullOrEmpty(error) || scan.MediaFiles.Count + scan.ImageFiles.Count > 0))
+                if (effectiveCreateLibrary && (string.IsNullOrEmpty(error) || scan.MediaFiles.Count + scan.ImageFiles.Count > 0))
                 {
                     try
                     {
@@ -855,10 +857,10 @@ public sealed class StrmLibraryService
         var options = new LibraryOptions
         {
             PathInfos = [new MediaPathInfo(folder)],
-            EnablePhotos = IsPhotoGroup(group)
+            EnablePhotos = IsPhotoTarget(connection, group)
         };
 
-        await _libraryManager.AddVirtualFolder(name, GetCollectionType(group), options, refreshLibrary: false)
+        await _libraryManager.AddVirtualFolder(name, GetTargetCollectionType(connection, group), options, refreshLibrary: false)
             .ConfigureAwait(false);
 
         return (name, true);
@@ -906,6 +908,86 @@ public sealed class StrmLibraryService
             || g.Contains("image")
             || g.Contains("zdjec")
             || g.Contains("obraz");
+    }
+
+    /// <summary>
+    /// Splits a remote relative path into its library group and the path below the
+    /// group folder. In single-library mode the whole connection is one library, so
+    /// there is no group and the full relative path is mirrored below the folder.
+    /// </summary>
+    public static (string Group, string InnerPath) ResolveGrouping(bool singleLibrary, string relativePath)
+    {
+        var segments = relativePath.TrimStart('/').Split('/', StringSplitOptions.RemoveEmptyEntries);
+        if (segments.Length == 0)
+        {
+            return (string.Empty, string.Empty);
+        }
+
+        if (singleLibrary)
+        {
+            return (string.Empty, string.Join('/', segments));
+        }
+
+        return segments.Length > 1
+            ? (segments[0], string.Join('/', segments.Skip(1)))
+            : (string.Empty, segments[0]);
+    }
+
+    /// <summary>
+    /// Resolves the collection type for a target: from the connection in
+    /// single-library mode, from the group folder otherwise.
+    /// </summary>
+    public static CollectionTypeOptions GetTargetCollectionType(WebDavConnection connection, string group)
+    {
+        return connection.SingleLibrary
+            ? GetConnectionCollectionType(connection)
+            : GetCollectionType(group);
+    }
+
+    /// <summary>
+    /// Derives the collection type for a whole connection from its name, remote
+    /// path and library folder (used in single-library mode).
+    /// </summary>
+    public static CollectionTypeOptions GetConnectionCollectionType(WebDavConnection connection)
+    {
+        var haystack = ((connection.Name ?? string.Empty) + " "
+            + (connection.RemotePath ?? string.Empty) + " "
+            + (connection.LibraryFolder ?? string.Empty)).ToLowerInvariant();
+
+        if (haystack.Contains("movie") || haystack.Contains("film"))
+        {
+            return CollectionTypeOptions.movies;
+        }
+
+        if (haystack.Contains("music") || haystack.Contains("muzyk"))
+        {
+            return CollectionTypeOptions.music;
+        }
+
+        if (haystack.Contains("tv") || haystack.Contains("serie") || haystack.Contains("show")
+            || haystack.Contains("kid") || haystack.Contains("anime")
+            || haystack.Contains("startrek") || haystack.Contains("stargate"))
+        {
+            return CollectionTypeOptions.tvshows;
+        }
+
+        if (IsPhotoGroup(haystack))
+        {
+            return CollectionTypeOptions.homevideos;
+        }
+
+        return CollectionTypeOptions.mixed;
+    }
+
+    /// <summary>
+    /// Decides whether photos below this target should be mirrored locally:
+    /// by group name normally, by connection collection type in single-library mode.
+    /// </summary>
+    public static bool IsPhotoTarget(WebDavConnection connection, string group)
+    {
+        return connection.SingleLibrary
+            ? GetConnectionCollectionType(connection) == CollectionTypeOptions.homevideos
+            : IsPhotoGroup(group);
     }
 
     private void RemoveStaleGeneratedFiles(string folder, IReadOnlyCollection<string> current)

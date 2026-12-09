@@ -80,6 +80,11 @@
             <input type="number" id="photoLimitMb" value="1024" min="0" />
             <p class="small">Photos beyond this total size per connection are skipped, so a huge photo folder cannot fill the drive. 0 = unlimited. The server always keeps some free space in reserve.</p>
         </div>
+        <div>
+            <label style="display:block;margin-bottom:4px">Jellyfin libraries</label>
+            <label><input type="checkbox" id="createLibs" checked /> Automatically create Jellyfin libraries</label>
+            <p class="small">When off, the plugin only prepares files (.strm shortcuts and downloaded photos) in the prepared folders and you create libraries yourself in Dashboard → Libraries. Recommended for prepared directories like /media/dav_movies.</p>
+        </div>
     </div>
     <button onclick="saveGlobalSettings()">Save Global Settings</button>
     <div id="globalMsg" class="msg"></div>
@@ -173,6 +178,12 @@
             <label>Library folder (optional)</label>
             <input type="text" id="connLibFolder" placeholder="Leave empty for the automatic folder" />
             <p class="small">Local folder on the Jellyfin server where this connection's libraries are placed, like choosing a media path in Jellyfin libraries. Each top-level remote folder becomes a subfolder here. Changing it moves the libraries: shortcuts are regenerated in the new folder and the old Jellyfin libraries are removed.</p>
+        </div>
+    </div>
+    <div class="row">
+        <div style="flex:1">
+            <label><input type="checkbox" id="connSingleLib" /> Single library for this connection (prepared folder mode)</label>
+            <p class="small">Use for prepared directories like /media/dav_movies: the whole folder becomes ONE library and its subfolders are movie/series folders, not separate libraries. Without this, the plugin creates one library per top-level remote folder.</p>
         </div>
     </div>
     <div class="row">
@@ -372,6 +383,7 @@
         document.getElementById('connTimeout').value = '30';
         document.getElementById('connRetries').value = '3';
         document.getElementById('connLibFolder').value = '';
+        document.getElementById('connSingleLib').checked = false;
         document.getElementById('connMsg').style.display = 'none';
         document.getElementById('connectionForm').classList.remove('hidden');
     }
@@ -400,6 +412,7 @@
         document.getElementById('connTimeout').value = c.connectionTimeoutSeconds || 30;
         document.getElementById('connRetries').value = c.maxRetryAttempts || 3;
         document.getElementById('connLibFolder').value = c.libraryFolder || '';
+        document.getElementById('connSingleLib').checked = c.singleLibrary === true;
         document.getElementById('connMsg').style.display = 'none';
         document.getElementById('connectionForm').classList.remove('hidden');
     }
@@ -420,6 +433,7 @@
             connectionTimeoutSeconds: parseInt(document.getElementById('connTimeout').value) || 30,
             maxRetryAttempts: parseInt(document.getElementById('connRetries').value) || 3,
             libraryFolder: document.getElementById('connLibFolder').value.trim() || null,
+            singleLibrary: document.getElementById('connSingleLib').checked,
             isEnabled: true
         };
         if (!conn.name || !conn.serverUrl) {
@@ -543,12 +557,20 @@
                         'error');
                 } else {
                     const libraries = (job.libraries || j.libraries || []).map(l => l.name).filter(Boolean);
-                    showMsg(
-                        'libraryMsg',
-                        'Libraries ready (' + (j.shortcutCount || 0) + ' shortcuts, ' + (j.photoCount || 0) + ' photos): ' +
-                            (libraries.length ? libraries.join(', ') : 'none') +
-                            '. Jellyfin is scanning them now; you can manage them under Dashboard → Libraries.',
-                        'success');
+                    const createdAny = (job.libraries || []).some(l => l.created);
+                    if (!createdAny && libraries.length) {
+                        showMsg(
+                            'libraryMsg',
+                            'Files prepared (' + (j.shortcutCount || 0) + ' shortcuts, ' + (j.photoCount || 0) + ' photos). No library was created automatically — add the prepared folder yourself in Dashboard → Libraries, or enable "Automatically create Jellyfin libraries" in Global Settings.',
+                            'success');
+                    } else {
+                        showMsg(
+                            'libraryMsg',
+                            'Libraries ready (' + (j.shortcutCount || 0) + ' shortcuts, ' + (j.photoCount || 0) + ' photos): ' +
+                                (libraries.length ? libraries.join(', ') : 'none') +
+                                '. Jellyfin is scanning them now; you can manage them under Dashboard → Libraries.',
+                            'success');
+                    }
                 }
                 await loadConnections();
             } catch (e) {
@@ -596,6 +618,7 @@
         document.getElementById('streamBaseUrl').value = s.streamBaseUrl || '';
         document.getElementById('downloadPhotos').checked = s.downloadPhotos !== false;
         document.getElementById('photoLimitMb').value = s.photoDownloadLimitMb ?? 1024;
+        document.getElementById('createLibs').checked = s.createLibrariesAutomatically !== false;
     }
 
     async function saveGlobalSettings() {
@@ -607,7 +630,8 @@
             backgroundSyncIntervalMinutes: parseInt(document.getElementById('syncInterval').value) || 120,
             streamBaseUrl: document.getElementById('streamBaseUrl').value.trim(),
             downloadPhotos: document.getElementById('downloadPhotos').checked,
-            photoDownloadLimitMb: Number.isNaN(photoLimitRaw) ? 1024 : photoLimitRaw
+            photoDownloadLimitMb: Number.isNaN(photoLimitRaw) ? 1024 : photoLimitRaw,
+            createLibrariesAutomatically: document.getElementById('createLibs').checked
         };
         const r = await apiFetch('/settings', {
             method: 'POST',

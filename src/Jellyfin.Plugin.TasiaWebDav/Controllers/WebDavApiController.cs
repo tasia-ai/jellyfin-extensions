@@ -95,6 +95,7 @@ public class WebDavApiController : ControllerBase
             c.MaxRetryAttempts,
             c.IsEnabled,
             c.LibraryFolder,
+            c.SingleLibrary,
             c.LastTestStatus,
             c.LastTestedAt,
             c.LastTestError
@@ -181,7 +182,8 @@ public class WebDavApiController : ControllerBase
             ConnectionTimeoutSeconds = dto.ConnectionTimeoutSeconds ?? 30,
             MaxRetryAttempts = dto.MaxRetryAttempts ?? 3,
             IsEnabled = dto.IsEnabled ?? true,
-            LibraryFolder = libraryFolder
+            LibraryFolder = libraryFolder,
+            SingleLibrary = dto.SingleLibrary ?? false
         };
 
         // When the chosen library folder changed, move the generated libraries:
@@ -386,6 +388,7 @@ public class WebDavApiController : ControllerBase
             _plugin.Configuration.BackgroundSyncIntervalMinutes,
             _plugin.Configuration.DownloadPhotos,
             _plugin.Configuration.PhotoDownloadLimitMb,
+            _plugin.Configuration.CreateLibrariesAutomatically,
             streamBaseUrl = _plugin.Configuration.StreamBaseUrl
         });
     }
@@ -404,6 +407,7 @@ public class WebDavApiController : ControllerBase
         _plugin.Configuration.BackgroundSyncIntervalMinutes = dto.BackgroundSyncIntervalMinutes ?? 120;
         _plugin.Configuration.DownloadPhotos = dto.DownloadPhotos ?? true;
         _plugin.Configuration.PhotoDownloadLimitMb = Math.Max(dto.PhotoDownloadLimitMb ?? 1024, 0);
+        _plugin.Configuration.CreateLibrariesAutomatically = dto.CreateLibrariesAutomatically ?? true;
         if (dto.StreamBaseUrl != null)
         {
             var trimmed = dto.StreamBaseUrl.Trim();
@@ -480,6 +484,7 @@ public class WebDavConnectionDto
     public int? MaxRetryAttempts { get; set; }
     public bool? IsEnabled { get; set; }
     public string? LibraryFolder { get; set; }
+    public bool? SingleLibrary { get; set; }
 }
 
 public class WebDavSettingsDto
@@ -491,6 +496,7 @@ public class WebDavSettingsDto
     public string? StreamBaseUrl { get; set; }
     public bool? DownloadPhotos { get; set; }
     public int? PhotoDownloadLimitMb { get; set; }
+    public bool? CreateLibrariesAutomatically { get; set; }
 }
 
 /// <summary>
