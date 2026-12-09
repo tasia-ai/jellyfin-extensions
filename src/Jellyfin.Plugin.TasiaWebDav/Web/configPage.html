@@ -39,6 +39,8 @@
         .msg.success { background: #2d5a2d; border: 1px solid #2d8a2d; color: #afa; }
         .msg.info { background: #2d4a5a; border: 1px solid #2d6a8a; color: #aaf; }
         .small { font-size: 0.8em; color: #888; }
+        .pathLine { word-break: break-all; }
+        .actions { white-space: nowrap; vertical-align: top; }
         .hidden { display: none; }
         .settings-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; margin-top: 12px; }
     </style>
@@ -202,48 +204,41 @@
         let editingId = null;
 
         // --- Jellyfin authenticated API client ---
-        // ApiClient.ajax resolves differently across Jellyfin web versions (a fetch
-        // Response in some, parsed JSON in others) and rejects with an error object
-        // carrying the HTTP status. Normalize all of it to { ok, status, json() } so
-        // callers never crash on a missing .json()/.ok and the page always renders.
+        // Deliberately uses fetch() instead of ApiClient.ajax: Jellyfin 12 web changed
+        // that helper (option names and result shape differ across versions; old-style
+        // { type: 'POST' } calls were silently sent as GET, so buttons did nothing).
+        // fetch with an explicit method/body and the standard MediaBrowser token
+        // header behaves the same everywhere. Results are
+        // normalized to { ok, status, json() } for all callers.
         async function apiFetch(path, options = {}) {
             const url = ApiClient.getUrl('TasiaWebDav/Api' + path);
-            let status = 0;
-            let data = null;
-            try {
-                const r = await ApiClient.ajax({
-                    url,
-                    type: options.method || 'GET',
-                    data: options.body,
-                    headers: { 'Accept': 'application/json; profile="CamelCase"', ...options.headers }
-                });
-                if (r && typeof r.text === 'function') {
-                    status = r.status;
-                    const text = await r.text();
-                    if (text) {
-                        try { data = JSON.parse(text); } catch (e) { data = null; }
-                    }
-                } else {
-                    status = 200;
-                    data = r === undefined ? null : r;
-                }
-            } catch (error) {
-                if (!error || typeof error.status !== 'number') throw error;
-                status = error.status;
-                if (error.response && typeof error.response === 'object') {
-                    data = error.response;
-                } else if (typeof error.responseText === 'string' && error.responseText) {
-                    try { data = JSON.parse(error.responseText); } catch (e) { data = null; }
-                }
-            }
-            if (status === 401) {
+            const headers = { 'Accept': 'application/json; profile="CamelCase"', ...(options.headers || {}) };
+            const token = typeof ApiClient.accessToken === 'function' ? ApiClient.accessToken() : '';
+            if (token) headers['Authorization'] = 'MediaBrowser Token="' + token + '"';
+
+            const r = await fetch(url, {
+                method: options.method || 'GET',
+                headers,
+                body: options.body || null
+            });
+
+            if (r.status === 401) {
                 const el = document.getElementById('globalMsg') || document.getElementById('connMsg');
                 if (el) { el.textContent = 'Session expired. Please log in to Jellyfin again.'; el.className = 'msg error'; el.style.display = 'block'; }
                 throw new Error('Unauthorized');
             }
+
+            let data = null;
+            try {
+                const text = await r.text();
+                data = text ? JSON.parse(text) : null;
+            } catch (e) {
+                data = null;
+            }
+
             return {
-                ok: status >= 200 && status < 300,
-                status,
+                ok: r.ok,
+                status: r.status,
                 json: async () => data
             };
         }
@@ -302,7 +297,7 @@
                 const paths = (lib.libraries || []).map(l => l.folder).filter(Boolean);
                 if (paths.length) {
                     const pathLine = document.createElement('div');
-                    pathLine.className = 'small';
+                    pathLine.className = 'small pathLine';
                     pathLine.textContent = paths.join(' · ');
                     libCell.appendChild(pathLine);
                 }
@@ -314,6 +309,7 @@
             tr.appendChild(libCell);
 
             const actions = document.createElement('td');
+            actions.className = 'actions';
             addAction(actions, 'Edit', () => editConnection(c.id));
             addAction(actions, 'Test', () => testConnection(c.id));
             addAction(actions, 'Add to Jellyfin', () => buildLibrary(c.id));
@@ -475,8 +471,17 @@
     }
 
     async function toggleConnection(id, enable) {
-        await apiFetch('/connections/' + encodeURIComponent(id) + '/enable?enabled=' + enable, { method: 'POST' });
-        await loadConnections();
+        try {
+            const r = await apiFetch('/connections/' + encodeURIComponent(id) + '/enable?enabled=' + enable, { method: 'POST' });
+            if (!r.ok) {
+                const j = await r.json().catch(() => null);
+                showMsg('globalMsg', 'Could not ' + (enable ? 'enable' : 'disable') + ' the connection (HTTP ' + r.status + ')' + (j && j.error ? ': ' + j.error : ''), 'error');
+                return;
+            }
+            await loadConnections();
+        } catch (e) {
+            showMsg('globalMsg', 'Could not ' + (enable ? 'enable' : 'disable') + ' the connection: ' + e.message, 'error');
+        }
     }
 
     let libraryPollTimer = null;
@@ -556,15 +561,29 @@
 
     async function testConnection(id) {
         const conn = connections.find(x => x.id === id);
-        const r = await apiFetch('/connections/' + encodeURIComponent(id) + '/test', { method: 'POST' });
-        const j = await r.json();
         const detail = document.getElementById('testDetail');
         const card = document.getElementById('testResult');
-        card.classList.remove('hidden');
-        detail.textContent = (conn ? conn.name : '') + ': ' + (j.status || '') +
-            (j.errorMessage ? ' - ' + j.errorMessage : '') + ' (' + j.responseTimeMs + 'ms)';
-        detail.className = j.success ? 'msg success' : 'msg error';
-        detail.style.display = 'block';
+        try {
+            const r = await apiFetch('/connections/' + encodeURIComponent(id) + '/test', { method: 'POST' });
+            const j = await r.json().catch(() => null);
+            card.classList.remove('hidden');
+            if (!r.ok || !j) {
+                detail.textContent = (conn ? conn.name : '') + ': test failed (HTTP ' + r.status + ')' + (j && j.error ? ' - ' + j.error : '');
+                detail.className = 'msg error';
+                detail.style.display = 'block';
+                return;
+            }
+            detail.textContent = (conn ? conn.name : '') + ': ' + (j.status || '') +
+                (j.errorMessage ? ' - ' + j.errorMessage : '') + ' (' + j.responseTimeMs + 'ms)';
+            detail.className = j.success ? 'msg success' : 'msg error';
+            detail.style.display = 'block';
+            await loadConnections();
+        } catch (e) {
+            card.classList.remove('hidden');
+            detail.textContent = (conn ? conn.name : '') + ': test failed - ' + e.message;
+            detail.className = 'msg error';
+            detail.style.display = 'block';
+        }
     }
 
     async function loadGlobalSettings() {
