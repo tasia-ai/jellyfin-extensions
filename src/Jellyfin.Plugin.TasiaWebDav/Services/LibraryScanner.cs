@@ -8,6 +8,7 @@ using System.Threading.Tasks;
 using Jellyfin.Plugin.TasiaWebDav.Configuration;
 using Jellyfin.Plugin.TasiaWebDav.Models;
 using Jellyfin.Plugin.TasiaWebDav.WebDav;
+using Microsoft.Extensions.Logging;
 
 namespace Jellyfin.Plugin.TasiaWebDav.Services;
 
@@ -18,13 +19,15 @@ public class LibraryScanner : IDisposable
 {
     private readonly Plugin _plugin;
     private readonly ConnectionManager _connectionManager;
+    private readonly ILogger<LibraryScanner> _logger;
     private readonly string _cacheFolder;
     private static readonly JsonSerializerOptions JsonOptions = new() { WriteIndented = true };
 
-    public LibraryScanner(Plugin plugin, ConnectionManager connectionManager)
+    public LibraryScanner(Plugin plugin, ConnectionManager connectionManager, ILogger<LibraryScanner> logger)
     {
         _plugin = plugin;
         _connectionManager = connectionManager;
+        _logger = logger;
         _cacheFolder = Path.Combine(plugin.DataFolderPath, "librarycache");
         Directory.CreateDirectory(_cacheFolder);
     }
@@ -32,8 +35,17 @@ public class LibraryScanner : IDisposable
     /// <summary>
     /// Recursively scans a remote directory for media files.
     /// </summary>
+    /// <param name="connection">The connection to scan.</param>
+    /// <param name="remotePath">The directory to start from.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <param name="recursive">Whether to recurse into subdirectories.</param>
+    /// <param name="maxDepth">Maximum recursion depth.</param>
+    /// <param name="useCache">Whether expired directory listings may be served from cache.</param>
+    /// <param name="progress">Optional progress callback, invoked after every directory.</param>
+    /// <returns>The scan result.</returns>
     public async Task<ScanResult> ScanDirectoryAsync(WebDavConnection connection, string remotePath,
-        CancellationToken cancellationToken, bool recursive = true, int maxDepth = 10)
+        CancellationToken cancellationToken, bool recursive = true, int maxDepth = 10,
+        bool useCache = true, Action<ScanResult>? progress = null)
     {
         var result = new ScanResult { ConnectionId = connection.Id, RemotePath = remotePath };
 
@@ -46,7 +58,20 @@ public class LibraryScanner : IDisposable
         var client = _connectionManager.GetClient(connection);
         try
         {
-            await ScanDirectoryInternalAsync(client, connection, remotePath, result, cancellationToken, recursive, 0, maxDepth);
+            _logger.LogInformation(
+                "Tasia WebDAV: scanning {Path} on {Server} (base {Url})",
+                remotePath,
+                connection.ServerUrl,
+                client.BuildUrl(remotePath));
+            await ScanBreadthFirstAsync(client, connection, remotePath, result, cancellationToken,
+                recursive, maxDepth, useCache, progress);
+            _logger.LogInformation(
+                "Tasia WebDAV: scan of {Path} finished with {Dirs} folders, {Media} media files and {Photos} photos ({Error})",
+                remotePath,
+                result.DirectoriesScanned,
+                result.MediaFilesFound,
+                result.ImageFilesFound,
+                result.ErrorMessage ?? "no errors");
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -61,32 +86,107 @@ public class LibraryScanner : IDisposable
         return result;
     }
 
-    private async Task ScanDirectoryInternalAsync(WebDavClient client, WebDavConnection connection,
-        string remotePath, ScanResult result, CancellationToken cancellationToken, bool recursive, int depth, int maxDepth)
+    private static readonly HashSet<string> SkippedDirectoryNames = new(StringComparer.OrdinalIgnoreCase)
     {
-        if (depth > maxDepth || cancellationToken.IsCancellationRequested)
+        "thumbs", "thumbnails", ".thumbnails", "@eadir", "#recycle", ".recycle",
+        "node_modules", ".git", ".svn", "__macosx", ".cache", "lost+found",
+        "$recycle.bin", "system volume information", ".stfolder", ".sync", "tmp", "temp"
+    };
+
+    private static bool ShouldSkipDirectory(string? name)
+    {
+        if (string.IsNullOrEmpty(name))
         {
-            return;
+            return false;
         }
 
-        var items = await client.PropfindAsync(remotePath, cancellationToken, depth: "1").ConfigureAwait(false);
-        result.DirectoriesScanned++;
+        return name.StartsWith(".", StringComparison.Ordinal) || SkippedDirectoryNames.Contains(name);
+    }
 
-        foreach (var item in items)
+    private async Task ScanBreadthFirstAsync(WebDavClient client, WebDavConnection connection, string remotePath,
+        ScanResult result, CancellationToken cancellationToken, bool recursive, int maxDepth, bool useCache,
+        Action<ScanResult>? progress)
+    {
+        var visited = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var queue = new Queue<(string Path, int Depth)>();
+        queue.Enqueue((remotePath, 0));
+
+        while (queue.Count > 0 && !cancellationToken.IsCancellationRequested)
         {
-            if (cancellationToken.IsCancellationRequested) break;
-
-            if (item.IsCollection)
+            var (folder, depth) = queue.Dequeue();
+            if (!visited.Add(NormalizeScanPath(folder)))
             {
-                if (recursive && depth < maxDepth)
+                continue;
+            }
+
+            List<WebDavItem>? items = null;
+            if (useCache)
+            {
+                var cached = ReadCache(connection.Id, folder);
+                if (cached?.Items.Count > 0)
                 {
-                    await ScanDirectoryInternalAsync(client, connection, item.FullPath, result,
-                        cancellationToken, recursive, depth + 1, maxDepth).ConfigureAwait(false);
+                    items = cached.Items;
                 }
             }
-            else
+
+            if (items == null)
             {
-                if (MediaExtensions.IsMedia(item.Name))
+                try
+                {
+                    items = await client.PropfindAsync(folder, cancellationToken, depth: "1").ConfigureAwait(false);
+                }
+                catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+                {
+                    throw;
+                }
+                catch (Exception ex)
+                {
+                    // A single unreadable folder must not abort the whole crawl.
+                    result.FailedDirectories++;
+                    result.ErrorMessage ??= ex.Message;
+                    _logger.LogWarning(ex, "Tasia WebDAV: could not list folder {Folder}, skipping it", folder);
+                    continue;
+                }
+
+                WriteCache(new WebDavDirectoryCache
+                {
+                    ConnectionId = connection.Id,
+                    RemotePath = folder,
+                    Items = items,
+                    CachedAt = DateTime.UtcNow
+                });
+            }
+
+            result.DirectoriesScanned++;
+
+            if (result.DirectoriesScanned <= 5 || result.DirectoriesScanned % 50 == 0)
+            {
+                _logger.LogInformation(
+                    "Tasia WebDAV: scanning folder {Folder} ({Dirs} folders, {Media} media so far)",
+                    folder,
+                    result.DirectoriesScanned,
+                    result.MediaFilesFound);
+            }
+
+            foreach (var item in items)
+            {
+                if (cancellationToken.IsCancellationRequested) break;
+
+                if (item.IsCollection)
+                {
+                    if (string.IsNullOrEmpty(item.FullPath) || !recursive || depth >= maxDepth)
+                    {
+                        continue;
+                    }
+
+                    if (ShouldSkipDirectory(item.Name))
+                    {
+                        continue;
+                    }
+
+                    queue.Enqueue((item.FullPath, depth + 1));
+                }
+                else if (MediaExtensions.IsMedia(item.Name))
                 {
                     result.MediaFiles.Add(new DiscoveredMediaFile
                     {
@@ -111,8 +211,30 @@ public class LibraryScanner : IDisposable
                         LastModified = item.LastModified
                     });
                 }
+                else if (MediaExtensions.IsImage(item.Name))
+                {
+                    result.ImageFiles.Add(new DiscoveredMediaFile
+                    {
+                        ConnectionId = connection.Id,
+                        RemotePath = item.FullPath,
+                        Name = item.Name,
+                        Size = item.ContentLength,
+                        LastModified = item.LastModified,
+                        ETag = item.ETag,
+                        MediaType = MediaExtensions.MediaType(item.Name)
+                    });
+                    result.ImageFilesFound++;
+                }
             }
+
+            progress?.Invoke(result);
         }
+    }
+
+    private static string NormalizeScanPath(string path)
+    {
+        var segments = path.Split('/', StringSplitOptions.RemoveEmptyEntries);
+        return "/" + string.Join('/', segments);
     }
 
     /// <summary>
@@ -231,8 +353,11 @@ public class ScanResult
     public Guid ConnectionId { get; set; }
     public string RemotePath { get; set; } = string.Empty;
     public int DirectoriesScanned { get; set; }
+    public int FailedDirectories { get; set; }
     public int MediaFilesFound { get; set; }
+    public int ImageFilesFound { get; set; }
     public List<DiscoveredMediaFile> MediaFiles { get; set; } = new();
+    public List<DiscoveredMediaFile> ImageFiles { get; set; } = new();
     public List<DiscoveredSubtitleFile> SubtitleFiles { get; set; } = new();
     public string? ErrorMessage { get; set; }
     public bool Cancelled { get; set; }

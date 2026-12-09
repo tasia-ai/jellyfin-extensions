@@ -147,21 +147,11 @@ public class Plugin : BasePlugin<PluginConfiguration>, IHasWebPages, IPluginServ
     /// <inheritdoc />
     public void RegisterServices(IServiceCollection serviceCollection, IServerApplicationHost applicationHost)
     {
-        _youTubeService = new YouTubeService(this);
-        _storage = new YouTubeStorage(this);
-
-        _authorization = new YouTubeAuthorization(_storage);
-        _apiController = new YouTubeApiController(this, _youTubeService, _storage, _authorization);
-        _cacheCleanupTask = new YouTubeCacheCleanupTask(_youTubeService, _storage);
-
-        // Register services for DI. Jellyfin auto-discovers IMediaSourceProvider implementations.
-        // Do NOT call AddControllers() - Jellyfin already has its own MVC setup.
-        serviceCollection.AddSingleton(this);
-        serviceCollection.AddSingleton(_youTubeService);
-        serviceCollection.AddSingleton(_storage);
-        serviceCollection.AddSingleton(_authorization);
-        serviceCollection.AddSingleton(_apiController);
-        serviceCollection.AddSingleton(_cacheCleanupTask);
+        // Jellyfin constructs the registrator before it constructs the real plugin.
+        serviceCollection.AddSingleton(_ => Instance ?? throw new InvalidOperationException("YouTube plugin is not initialized."));
+        serviceCollection.AddSingleton<YouTubeService>();
+        serviceCollection.AddSingleton<YouTubeStorage>();
+        serviceCollection.AddSingleton<IYouTubeAuthorization, YouTubeAuthorization>();
     }
 
     /// <summary>

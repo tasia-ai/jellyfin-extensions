@@ -3,6 +3,9 @@
 <head>
     <meta charset="utf-8" />
     <title>Tasia WebDAV Configuration</title>
+</head>
+<body>
+<div id="tasiaWebDavConfig" data-role="page" class="page type-interior pluginConfigurationPage">
     <style>
         body { font-family: Segoe UI, Tahoma, Geneva, Verdana, sans-serif; margin: 20px; background: #1a1a1a; color: #eee; }
         h1 { font-size: 1.5em; margin-bottom: 10px; color: #4da6ff; }
@@ -39,10 +42,8 @@
         .hidden { display: none; }
         .settings-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; margin-top: 12px; }
     </style>
-</head>
-<body>
 <h1>Tasia WebDAV</h1>
-<p class="small">Access media stored on remote WebDAV servers from your Jellyfin library.</p>
+<p class="small">Access media stored on remote WebDAV servers from your Jellyfin library. If your server exposes WebDAV under a path (for example <code>/dav</code> or <code>/remote.php/dav</code>), include it in the server URL.</p>
 
 <div class="card">
     <h2>Global Settings</h2>
@@ -63,6 +64,10 @@
             <label>Sync interval (minutes)</label>
             <input type="number" id="syncInterval" value="120" min="15" />
         </div>
+        <div>
+            <label>Public Jellyfin URL (used in generated links)</label>
+            <input type="text" id="streamBaseUrl" placeholder="https://jellyfin.example.com" />
+        </div>
     </div>
     <button onclick="saveGlobalSettings()">Save Global Settings</button>
     <div id="globalMsg" class="msg"></div>
@@ -71,7 +76,9 @@
 <div class="card">
     <h2>WebDAV Connections</h2>
     <p class="small">Each connection represents one WebDAV server/account. The same server may be added multiple times with different credentials and directory permissions.</p>
+    <p class="small">To watch this media in Jellyfin, click <strong>Add to Jellyfin</strong>. Jellyfin 12 has no direct WebDAV library source, so the plugin generates .strm shortcuts, registers them as a normal Jellyfin library and starts a library scan.</p>
     <button onclick="showConnectionForm()">Add Connection</button>
+    <div id="libraryMsg" class="msg"></div>
     <table id="connectionsTable">
         <thead>
             <tr>
@@ -80,6 +87,7 @@
                 <th>Remote Path</th>
                 <th>Auth</th>
                 <th>Status</th>
+                <th>Jellyfin Library</th>
                 <th>Actions</th>
             </tr>
         </thead>
@@ -96,8 +104,8 @@
             <input type="text" id="connName" placeholder="e.g. My WebDAV" />
         </div>
         <div style="flex:1">
-            <label>Server URL</label>
-            <input type="text" id="connServer" placeholder="example.com" />
+            <label>Server URL (WebDAV base path included)</label>
+            <input type="text" id="connServer" placeholder="example.com/remote.php/dav" />
         </div>
         <div>
             <label>Port</label>
@@ -173,14 +181,24 @@
 
 <script>
         let connections = [];
+        let libraryStatuses = {};
         let editingId = null;
 
         // --- Jellyfin authenticated API client ---
         async function apiFetch(path, options = {}) {
-            const baseUrl = window.location.origin;
-            const url = path.startsWith('http') ? path : baseUrl + '/TasiaWebDav/Api' + path;
-            options.credentials = 'include';
-            const r = await fetch(url, options);
+            const url = ApiClient.getUrl('TasiaWebDav/Api' + path);
+            let r;
+            try {
+                r = await ApiClient.ajax({
+                    url,
+                    type: options.method || 'GET',
+                    data: options.body,
+                    headers: { 'Accept': 'application/json; profile="CamelCase"', ...options.headers }
+                });
+            } catch (error) {
+                if (!error || typeof error.status !== 'number') throw error;
+                r = error;
+            }
             if (r.status === 401) {
                 const el = document.getElementById('globalMsg') || document.getElementById('connMsg');
                 if (el) { el.textContent = 'Session expired. Please log in to Jellyfin again.'; el.className = 'msg error'; el.style.display = 'block'; }
@@ -198,6 +216,15 @@
     async function loadConnections() {
         const r = await apiFetch('/connections');
         connections = await r.json();
+        libraryStatuses = {};
+        await Promise.all(connections.map(async c => {
+            try {
+                const sr = await apiFetch('/connections/' + encodeURIComponent(c.id) + '/library');
+                if (sr.ok) libraryStatuses[c.id] = await sr.json();
+            } catch (e) {
+                // Status is informational only.
+            }
+        }));
         renderConnections();
         renderDiagnostics();
     }
@@ -207,20 +234,54 @@
         tbody.innerHTML = '';
         for (const c of connections) {
             const tr = document.createElement('tr');
-            tr.innerHTML = `
-                <td>${escapeHtml(c.name)}</td>
-                <td>${escapeHtml(c.effectiveUrl)}</td>
-                <td>${escapeHtml(c.remotePath)}</td>
-                <td>${escapeHtml(c.authenticationType)}</td>
-                <td><span class="badge ${c.isEnabled ? 'disabled' : 'bad'}" style="${c.isEnabled?'background:#555':'background:#8a2d2d'}">${c.isEnabled ? 'Enabled' : 'Disabled'}</span></td>
-                <td>
-                    <button onclick="editConnection('${c.id}')">Edit</button>
-                    <button onclick="testConnection('${c.id}')" class="secondary">Test</button>
-                    ${c.isEnabled ? '<button onclick="toggleConnection(\'' + c.id + '\', false)" class="secondary">Disable</button>' : '<button onclick="toggleConnection(\'' + c.id + '\', true)" class="secondary">Enable</button>'}
-                </td>
-            `;
+            [c.name, c.effectiveUrl, c.remotePath, c.authenticationType].forEach(value => appendCell(tr, value));
+            const statusCell = document.createElement('td');
+            const badge = document.createElement('span');
+            badge.className = 'badge ' + (c.isEnabled ? 'disabled' : 'bad');
+            badge.textContent = c.isEnabled ? 'Enabled' : 'Disabled';
+            statusCell.appendChild(badge);
+            tr.appendChild(statusCell);
+
+            const lib = libraryStatuses[c.id];
+            const libCell = document.createElement('td');
+            const libNames = lib && Array.isArray(lib.libraries) ? lib.libraries.map(l => l.name) : [];
+            if (libNames.length) {
+                const photos = (lib.libraries || []).reduce((sum, l) => sum + (l.photos || 0), 0);
+                libCell.textContent = libNames.join(', ') + ' (' + (lib.shortcutCount || 0) + ' items' +
+                    (photos ? ', ' + photos + ' photos' : '') + ')';
+            } else if (lib && lib.shortcutCount > 0) {
+                libCell.textContent = lib.shortcutCount + ' shortcuts, not in a library yet';
+            } else {
+                libCell.textContent = 'Not added';
+            }
+            tr.appendChild(libCell);
+
+            const actions = document.createElement('td');
+            addAction(actions, 'Edit', () => editConnection(c.id));
+            addAction(actions, 'Test', () => testConnection(c.id));
+            addAction(actions, 'Add to Jellyfin', () => buildLibrary(c.id));
+            if (lib && (libNames.length || lib.shortcutCount > 0)) {
+                addAction(actions, 'Remove from Jellyfin', () => removeLibrary(c.id));
+            }
+            addAction(actions, c.isEnabled ? 'Disable' : 'Enable', () => toggleConnection(c.id, !c.isEnabled));
+            tr.appendChild(actions);
             tbody.appendChild(tr);
         }
+    }
+
+    function appendCell(row, value) {
+        const cell = document.createElement('td');
+        cell.textContent = value == null ? '' : String(value);
+        row.appendChild(cell);
+    }
+
+    function addAction(cell, label, action) {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.textContent = label;
+        if (label !== 'Edit') button.className = 'secondary';
+        button.addEventListener('click', action);
+        cell.appendChild(button);
     }
 
     async function loadDiagnostics() {
@@ -229,17 +290,11 @@
         const tbody = document.querySelector('#diagnosticsTable tbody');
         tbody.innerHTML = '';
         for (const d of diags) {
-            const cls = d.lastTestStatus === 'Online' ? 'ok' : (d.lastTestStatus === 'Disabled' ? 'disabled' : 'bad');
             const tr = document.createElement('tr');
-            tr.innerHTML = `
-                <td>${escapeHtml(d.name)}</td>
-                <td>${escapeHtml(d.serverUrl)}</td>
-                <td>${escapeHtml(d.authType)}</td>
-                <td>${d.isEnabled ? 'Yes' : 'No'}</td>
-                <td><span class="badge ${cls}">${escapeHtml(d.lastTestStatus || '—')}</span></td>
-                <td>${d.lastTestedAt ? new Date(d.lastTestedAt).toLocaleString() : '—'}</td>
-                <td></td>
-            `;
+            [d.name, d.serverUrl, d.authType, d.isEnabled ? 'Yes' : 'No',
+                d.lastTestStatus || '—',
+                d.lastTestedAt ? new Date(d.lastTestedAt).toLocaleString() : '—', '']
+                .forEach(value => appendCell(tr, value));
             tbody.appendChild(tr);
         }
     }
@@ -341,9 +396,101 @@
         }
     }
 
+    async function removeLibrary(id) {
+        const conn = connections.find(x => x.id === id);
+        if (!confirm('Remove "' + (conn ? conn.name : 'this connection') + '" from Jellyfin? Shortcuts will be deleted and the library removed.')) {
+            return;
+        }
+        try {
+            const r = await apiFetch('/connections/' + encodeURIComponent(id) + '/library', { method: 'DELETE' });
+            if (r.status >= 400) {
+                showMsg('libraryMsg', 'Could not remove the library.', 'error');
+                return;
+            }
+            showMsg('libraryMsg', 'Removed from Jellyfin. The WebDAV connection is kept.', 'success');
+            await loadConnections();
+        } catch (e) {
+            showMsg('libraryMsg', 'Could not remove the library: ' + e.message, 'error');
+        }
+    }
+
     async function toggleConnection(id, enable) {
         await apiFetch('/connections/' + encodeURIComponent(id) + '/enable?enabled=' + enable, { method: 'POST' });
         await loadConnections();
+    }
+
+    let libraryPollTimer = null;
+
+    async function buildLibrary(id) {
+        const conn = connections.find(x => x.id === id);
+        const baseUrl = document.getElementById('streamBaseUrl').value.trim();
+        showMsg('libraryMsg', (conn ? conn.name : 'Connection') + ': scanning WebDAV and adding the media to a Jellyfin library…', 'info');
+        try {
+            const body = { createLibrary: true };
+            if (baseUrl) body.baseUrl = baseUrl;
+            const r = await apiFetch('/connections/' + encodeURIComponent(id) + '/library', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(body)
+            });
+            const j = await r.json().catch(() => ({}));
+            if (r.status >= 400) {
+                showMsg('libraryMsg', j.error || 'Library build failed.', 'error');
+                return;
+            }
+            if (j.baseUrl) document.getElementById('streamBaseUrl').value = j.baseUrl;
+            if (j.started === false) {
+                showMsg('libraryMsg', 'A library build is already running for this connection.', 'info');
+            }
+            pollLibrary(id);
+        } catch (e) {
+            showMsg('libraryMsg', 'Library build failed: ' + e.message, 'error');
+        }
+    }
+
+    function pollLibrary(id) {
+        if (libraryPollTimer) clearInterval(libraryPollTimer);
+        const tick = async () => {
+            try {
+                const r = await apiFetch('/connections/' + encodeURIComponent(id) + '/library');
+                if (!r.ok) return;
+                const j = await r.json();
+                const job = j.job || {};
+                if (job.running) {
+                    const photos = job.photosWritten || 0;
+                    showMsg(
+                        'libraryMsg',
+                        'Scanning: ' + (job.directoriesScanned || 0) + ' folders, ' +
+                            (job.mediaFound || 0) + ' media files' +
+                            (photos ? ', ' + photos + ' photos downloaded' : '') + ', ' +
+                            (job.shortcutsWritten || 0) + ' shortcuts written… cards appear in Jellyfin as they are found.',
+                        'info');
+                    return;
+                }
+                clearInterval(libraryPollTimer);
+                libraryPollTimer = null;
+                if (job.errorMessage) {
+                    showMsg(
+                        'libraryMsg',
+                        'Finished with a problem after ' + (job.mediaFound || 0) + ' media files (' +
+                            (job.shortcutsWritten || 0) + ' shortcuts, ' + (job.photosWritten || 0) + ' photos): ' + job.errorMessage,
+                        'error');
+                } else {
+                    const libraries = (job.libraries || j.libraries || []).map(l => l.name).filter(Boolean);
+                    showMsg(
+                        'libraryMsg',
+                        'Libraries ready (' + (j.shortcutCount || 0) + ' shortcuts, ' + (j.photoCount || 0) + ' photos): ' +
+                            (libraries.length ? libraries.join(', ') : 'none') +
+                            '. Jellyfin is scanning them now; you can manage them under Dashboard → Libraries.',
+                        'success');
+                }
+                await loadConnections();
+            } catch (e) {
+                // Keep polling; transient errors are harmless.
+            }
+        };
+        tick();
+        libraryPollTimer = setInterval(tick, 4000);
     }
 
     async function testConnection(id) {
@@ -353,7 +500,8 @@
         const detail = document.getElementById('testDetail');
         const card = document.getElementById('testResult');
         card.classList.remove('hidden');
-        detail.innerHTML = `<strong>${escapeHtml(conn.name)}</strong>: ${j.status} ${j.errorMessage ? '- ' + escapeHtml(j.errorMessage) : ''} (${j.responseTimeMs}ms)`;
+        detail.textContent = (conn ? conn.name : '') + ': ' + (j.status || '') +
+            (j.errorMessage ? ' - ' + j.errorMessage : '') + ' (' + j.responseTimeMs + 'ms)';
         detail.className = j.success ? 'msg success' : 'msg error';
         detail.style.display = 'block';
     }
@@ -365,6 +513,7 @@
         document.getElementById('maxTempCache').value = s.maxTempCacheSizeMB ?? 1024;
         document.getElementById('bgSync').checked = s.backgroundSyncEnabled !== false;
         document.getElementById('syncInterval').value = s.backgroundSyncIntervalMinutes ?? 120;
+        document.getElementById('streamBaseUrl').value = s.streamBaseUrl || '';
     }
 
     async function saveGlobalSettings() {
@@ -372,7 +521,8 @@
             cacheExpirationMinutes: parseInt(document.getElementById('cacheExpiration').value) || 60,
             maxTempCacheSizeMB: parseInt(document.getElementById('maxTempCache').value) || 1024,
             backgroundSyncEnabled: document.getElementById('bgSync').checked,
-            backgroundSyncIntervalMinutes: parseInt(document.getElementById('syncInterval').value) || 120
+            backgroundSyncIntervalMinutes: parseInt(document.getElementById('syncInterval').value) || 120,
+            streamBaseUrl: document.getElementById('streamBaseUrl').value.trim()
         };
         const r = await apiFetch('/settings', {
             method: 'POST',
@@ -401,7 +551,10 @@
         return div.innerHTML;
     }
 
-    load();
+    document.getElementById('tasiaWebDavConfig').addEventListener('viewshow', () => {
+        load().catch(error => showMsg('globalMsg', 'Unable to load settings: ' + error.message, 'error'));
+    });
 </script>
+</div>
 </body>
 </html>

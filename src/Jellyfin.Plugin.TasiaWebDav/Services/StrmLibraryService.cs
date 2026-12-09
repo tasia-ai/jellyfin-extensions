@@ -1,0 +1,1017 @@
+using System;
+using System.Collections.Concurrent;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using System.Threading;
+using System.Threading.Tasks;
+using Jellyfin.Plugin.TasiaWebDav.Configuration;
+using Jellyfin.Plugin.TasiaWebDav.Models;
+using MediaBrowser.Common.Configuration;
+using MediaBrowser.Controller.Library;
+using MediaBrowser.Model.Configuration;
+using MediaBrowser.Model.Entities;
+using Microsoft.Extensions.Logging;
+
+namespace Jellyfin.Plugin.TasiaWebDav.Services;
+
+/// <summary>
+/// Materializes WebDAV media as local .strm shortcuts so Jellyfin's regular
+/// library scanner can index it. Jellyfin 12 has no plugin library-source API,
+/// so .strm shortcuts are the supported way to expose remote media.
+/// Top-level remote folders (movies, tv, music, ...) become separate Jellyfin
+/// libraries with the matching collection type.
+/// </summary>
+public sealed class StrmLibraryService
+{
+    /// <summary>
+    /// Name of the folder (inside the Jellyfin data directory) that holds generated shortcuts.
+    /// </summary>
+    public const string LibraryFolderName = "tasia-webdav-library";
+
+    private const string ManifestFileName = "_tasia-manifest.json";
+
+    private static readonly JsonSerializerOptions ManifestJsonOptions = new() { WriteIndented = true };
+
+    private readonly ConcurrentDictionary<Guid, StrmJobState> _jobs = new();
+    private readonly SemaphoreSlim _gate = new(1, 1);
+    private readonly Plugin _plugin;
+    private readonly ConnectionManager _connectionManager;
+    private readonly LibraryScanner _libraryScanner;
+    private readonly IApplicationPaths _applicationPaths;
+    private readonly ILibraryManager _libraryManager;
+    private readonly ILogger<StrmLibraryService> _logger;
+
+    public StrmLibraryService(
+        Plugin plugin,
+        ConnectionManager connectionManager,
+        LibraryScanner libraryScanner,
+        IApplicationPaths applicationPaths,
+        ILibraryManager libraryManager,
+        ILogger<StrmLibraryService> logger)
+    {
+        _plugin = plugin;
+        _connectionManager = connectionManager;
+        _libraryScanner = libraryScanner;
+        _applicationPaths = applicationPaths;
+        _libraryManager = libraryManager;
+        _logger = logger;
+    }
+
+    /// <summary>
+    /// Gets the root folder holding all generated shortcut trees.
+    /// </summary>
+    public string LibraryRoot => Path.Combine(_applicationPaths.DataPath, LibraryFolderName);
+
+    /// <summary>
+    /// Gets the shortcut folder for one connection.
+    /// </summary>
+    public string GetConnectionFolder(Guid connectionId) => Path.Combine(LibraryRoot, connectionId.ToString("N"));
+
+    /// <summary>
+    /// Returns the configured stream token, creating and saving one if needed.
+    /// </summary>
+    public string EnsureStreamToken()
+    {
+        var token = _plugin.Configuration.StreamToken;
+        if (!string.IsNullOrEmpty(token))
+        {
+            return token;
+        }
+
+        token = Convert.ToHexString(RandomNumberGenerator.GetBytes(32)).ToLowerInvariant();
+        _plugin.Configuration.StreamToken = token;
+        _plugin.SaveConfiguration();
+        return token;
+    }
+
+    /// <summary>
+    /// Compares a supplied token with the configured stream token in constant time.
+    /// </summary>
+    public bool IsValidStreamToken(string? supplied)
+    {
+        var expected = _plugin.Configuration.StreamToken;
+        if (string.IsNullOrEmpty(supplied) || string.IsNullOrEmpty(expected))
+        {
+            return false;
+        }
+
+        var suppliedHash = SHA256.HashData(Encoding.UTF8.GetBytes(supplied));
+        var expectedHash = SHA256.HashData(Encoding.UTF8.GetBytes(expected));
+        return CryptographicOperations.FixedTimeEquals(suppliedHash, expectedHash);
+    }
+
+    /// <summary>
+    /// Starts a background job that scans the connection, writes .strm shortcuts
+    /// and (optionally) creates or updates the Jellyfin libraries.
+    /// </summary>
+    public bool StartJob(WebDavConnection connection, string baseUrl, bool createLibrary)
+    {
+        if (_jobs.TryGetValue(connection.Id, out var existing) && existing.Running)
+        {
+            return false;
+        }
+
+        var state = new StrmJobState
+        {
+            ConnectionId = connection.Id,
+            ConnectionName = connection.Name,
+            Running = true,
+            Phase = "scanning",
+            StartedAtUtc = DateTime.UtcNow,
+            FolderPath = GetConnectionFolder(connection.Id)
+        };
+
+        _jobs[connection.Id] = state;
+
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                await GenerateAsync(connection, baseUrl, createLibrary, CancellationToken.None, state, applyCache: false)
+                    .ConfigureAwait(false);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Background library build failed for WebDAV connection {Connection}", connection.Name);
+                state.ErrorMessage ??= ex.Message;
+            }
+            finally
+            {
+                state.Running = false;
+                state.CompletedAtUtc = DateTime.UtcNow;
+                state.Phase = state.ErrorMessage == null ? "done" : "error";
+            }
+        });
+
+        return true;
+    }
+
+    /// <summary>
+    /// Returns the last known state of the background job for a connection.
+    /// </summary>
+    public StrmJobState GetJob(Guid connectionId)
+    {
+        if (_jobs.TryGetValue(connectionId, out var state))
+        {
+            return state;
+        }
+
+        var folder = GetConnectionFolder(connectionId);
+        return new StrmJobState
+        {
+            ConnectionId = connectionId,
+            Running = false,
+            Phase = Directory.Exists(folder) ? "done" : "idle",
+            FolderPath = folder
+        };
+    }
+
+    /// <summary>
+    /// Scans a connection, writes .strm shortcuts grouped by top-level remote folder
+    /// and creates one Jellyfin library per group with a matching collection type.
+    /// </summary>
+    public async Task<StrmGenerationResult> GenerateAsync(
+        WebDavConnection connection,
+        string baseUrl,
+        bool createLibrary,
+        CancellationToken cancellationToken,
+        StrmJobState? job = null,
+        bool applyCache = true)
+    {
+        if (string.IsNullOrWhiteSpace(baseUrl))
+        {
+            throw new ArgumentException("A base URL is required to build playback links.", nameof(baseUrl));
+        }
+
+        await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            var connectionFolder = GetConnectionFolder(connection.Id);
+            Directory.CreateDirectory(connectionFolder);
+
+            if (!string.Equals(baseUrl, _plugin.Configuration.StreamBaseUrl, StringComparison.Ordinal))
+            {
+                _plugin.Configuration.StreamBaseUrl = baseUrl;
+                _plugin.SaveConfiguration();
+            }
+
+            var token = EnsureStreamToken();
+            var normalizedBaseUrl = baseUrl.TrimEnd('/');
+            var written = new Dictionary<string, string>(StringComparer.Ordinal);
+            var groups = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
+            var failed = 0;
+            var progressIndex = 0;
+            var shortcutCount = 0;
+            var photoCount = 0;
+
+            if (job != null)
+            {
+                job.Phase = "scanning";
+                job.FolderPath = connectionFolder;
+            }
+
+            // Resolves the local target for a remote file: the top-level folder becomes
+            // the library group, and the rest of the path is mirrored below it.
+            (bool Ok, string Group, string GroupFolder, string LocalPath) ResolveTarget(string remotePath, bool shortcut)
+            {
+                var relativePath = remotePath.TrimStart('/');
+                var segments = relativePath.Split('/', StringSplitOptions.RemoveEmptyEntries);
+                if (segments.Length == 0)
+                {
+                    return (false, string.Empty, string.Empty, string.Empty);
+                }
+
+                var group = segments.Length > 1 ? segments[0] : string.Empty;
+                var groupFolder = group.Length > 0
+                    ? Path.Combine(connectionFolder, SanitizeSegment(group))
+                    : connectionFolder;
+
+                var innerPath = segments.Length > 1
+                    ? string.Join('/', segments.Skip(1))
+                    : segments[0];
+
+                var localRelativePath = BuildLocalRelativePath(innerPath, shortcut);
+                if (localRelativePath == null)
+                {
+                    return (false, string.Empty, string.Empty, string.Empty);
+                }
+
+                var localPath = Path.GetFullPath(Path.Combine(groupFolder, localRelativePath));
+                if (!IsInsideFolder(localPath, groupFolder))
+                {
+                    return (false, string.Empty, string.Empty, string.Empty);
+                }
+
+                return (true, group, groupFolder, localPath);
+            }
+
+            void TrackFile(string group, string localPath)
+            {
+                if (!groups.TryGetValue(group, out var list))
+                {
+                    list = new List<string>();
+                    groups[group] = list;
+                }
+
+                list.Add(localPath);
+            }
+
+            void UpdateJobStats()
+            {
+                if (job == null)
+                {
+                    return;
+                }
+
+                job.ShortcutsWritten = shortcutCount;
+                job.PhotosWritten = photoCount;
+                job.Libraries = groups.Keys.Select(CreateLibraryInfoPreview).ToList();
+            }
+
+            void WriteShortcut(DiscoveredMediaFile media)
+            {
+                try
+                {
+                    var target = ResolveTarget(media.RemotePath, shortcut: true);
+                    if (!target.Ok)
+                    {
+                        failed++;
+                        return;
+                    }
+
+                    var playUrl = string.Concat(
+                        normalizedBaseUrl,
+                        "/webdav/stream/",
+                        connection.Id.ToString("N"),
+                        "/",
+                        EncodeRelativePath(media.RemotePath.TrimStart('/')),
+                        "?streamToken=",
+                        Uri.EscapeDataString(token));
+
+                    var directory = Path.GetDirectoryName(target.LocalPath);
+                    if (!string.IsNullOrEmpty(directory))
+                    {
+                        Directory.CreateDirectory(directory);
+                    }
+
+                    var key = target.LocalPath;
+                    if (File.Exists(key) &&
+                        string.Equals(File.ReadAllText(key).Trim(), playUrl, StringComparison.Ordinal))
+                    {
+                        written[key] = "unchanged";
+                    }
+                    else
+                    {
+                        File.WriteAllText(key, playUrl + Environment.NewLine);
+                        written[key] = "changed";
+                    }
+
+                    shortcutCount++;
+                    TrackFile(target.Group, key);
+                    UpdateJobStats();
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException)
+                {
+                    failed++;
+                    _logger.LogWarning(ex, "Could not write .strm shortcut for {Path}", media.RemotePath);
+                }
+            }
+
+            // Jellyfin cannot play image files through .strm shortcuts, so photos in
+            // photo libraries are mirrored to local files and served like normal pictures.
+            async Task MirrorPhotoAsync(DiscoveredMediaFile photo)
+            {
+                var target = ResolveTarget(photo.RemotePath, shortcut: false);
+                if (!target.Ok)
+                {
+                    failed++;
+                    return;
+                }
+
+                if (!IsPhotoGroup(target.Group))
+                {
+                    return;
+                }
+
+                try
+                {
+                    var directory = Path.GetDirectoryName(target.LocalPath);
+                    if (!string.IsNullOrEmpty(directory))
+                    {
+                        Directory.CreateDirectory(directory);
+                    }
+
+                    if (File.Exists(target.LocalPath) &&
+                        photo.Size.HasValue &&
+                        new FileInfo(target.LocalPath).Length == photo.Size.Value)
+                    {
+                        written[target.LocalPath] = "unchanged";
+                    }
+                    else
+                    {
+                        var client = _connectionManager.GetClient(connection);
+                        var download = await client.GetRangeStreamAsync(photo.RemotePath, null, cancellationToken)
+                            .ConfigureAwait(false);
+
+                        var tempPath = target.LocalPath + ".part";
+                        await using (var stream = download.Stream)
+                        await using (var file = File.Create(tempPath))
+                        {
+                            await stream.CopyToAsync(file, cancellationToken).ConfigureAwait(false);
+                        }
+
+                        File.Move(tempPath, target.LocalPath, overwrite: true);
+                        written[target.LocalPath] = "changed";
+                    }
+
+                    photoCount++;
+                    TrackFile(target.Group, target.LocalPath);
+                    UpdateJobStats();
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException)
+                {
+                    failed++;
+                    _logger.LogWarning(ex, "Could not download photo {Path}", photo.RemotePath);
+                }
+            }
+
+            StrmLibraryInfo CreateLibraryInfoPreview(string group)
+            {
+                var groupFolder = group.Length > 0
+                    ? Path.Combine(connectionFolder, SanitizeSegment(group))
+                    : connectionFolder;
+                return new StrmLibraryInfo
+                {
+                    Folder = groupFolder,
+                    CollectionType = GetCollectionType(group).ToString(),
+                    Name = BuildLibraryName(connection, group)
+                };
+            }
+
+            var scan = await _libraryScanner
+                .ScanDirectoryAsync(
+                    connection,
+                    "/",
+                    cancellationToken,
+                    recursive: true,
+                    maxDepth: 40,
+                    useCache: applyCache,
+                    progress: progress =>
+                    {
+                        if (job != null)
+                        {
+                            job.DirectoriesScanned = progress.DirectoriesScanned;
+                            job.MediaFound = progress.MediaFilesFound;
+                        }
+
+                        for (; progressIndex < progress.MediaFiles.Count; progressIndex++)
+                        {
+                            WriteShortcut(progress.MediaFiles[progressIndex]);
+                        }
+                    })
+                .ConfigureAwait(false);
+
+            // Write anything the scanner found after its last progress report.
+            for (; progressIndex < scan.MediaFiles.Count; progressIndex++)
+            {
+                WriteShortcut(scan.MediaFiles[progressIndex]);
+            }
+
+            if (scan.ImageFiles.Count > 0)
+            {
+                if (job != null)
+                {
+                    job.Phase = "downloading photos";
+                }
+
+                foreach (var photo in scan.ImageFiles)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    await MirrorPhotoAsync(photo).ConfigureAwait(false);
+                }
+            }
+
+            if (job != null)
+            {
+                job.Phase = createLibrary ? "creating libraries" : "finishing";
+                job.DirectoriesScanned = scan.DirectoriesScanned;
+                job.MediaFound = scan.MediaFiles.Count;
+                job.PhotosFound = scan.ImageFiles.Count;
+            }
+
+            // Clean up shortcuts and folders that no longer exist remotely.
+            foreach (var group in groups.Keys.ToList())
+            {
+                var groupFolder = group.Length > 0
+                    ? Path.Combine(connectionFolder, SanitizeSegment(group))
+                    : connectionFolder;
+                RemoveStaleGeneratedFiles(groupFolder, groups[group]);
+                WriteManifest(groupFolder, connection.Id, groups[group]);
+            }
+
+            PruneEmptyDirectories(connectionFolder);
+
+            // Delete generated folders of groups that no longer exist remotely so that
+            // their Jellyfin libraries do not linger with stale items.
+            var expectedGroupFolders = new HashSet<string>(
+                groups.Keys.Select(g => Path.GetFullPath(g.Length > 0
+                    ? Path.Combine(connectionFolder, SanitizeSegment(g))
+                    : connectionFolder)),
+                StringComparer.OrdinalIgnoreCase);
+            try
+            {
+                foreach (var directory in Directory.EnumerateDirectories(connectionFolder))
+                {
+                    if (!expectedGroupFolders.Contains(Path.GetFullPath(directory)))
+                    {
+                        Directory.Delete(directory, recursive: true);
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Could not remove obsolete generated folders in {Folder}", connectionFolder);
+            }
+
+            if (createLibrary)
+            {
+                await RemoveShadowingLibrariesAsync(connectionFolder, expectedGroupFolders).ConfigureAwait(false);
+            }
+
+            var libraries = new List<StrmLibraryInfo>();
+            string? error = scan.ErrorMessage;
+
+            foreach (var group in groups.Keys.OrderBy(g => g, StringComparer.OrdinalIgnoreCase))
+            {
+                var groupFolder = group.Length > 0
+                    ? Path.Combine(connectionFolder, SanitizeSegment(group))
+                    : connectionFolder;
+                var info = new StrmLibraryInfo
+                {
+                    Name = BuildLibraryName(connection, group),
+                    Folder = groupFolder,
+                    CollectionType = GetCollectionType(group).ToString(),
+                    Shortcuts = groups[group].Count(p => p.EndsWith(".strm", StringComparison.OrdinalIgnoreCase)),
+                    Photos = groups[group].Count(p => !p.EndsWith(".strm", StringComparison.OrdinalIgnoreCase))
+                };
+
+                if (createLibrary && (string.IsNullOrEmpty(error) || scan.MediaFiles.Count + scan.ImageFiles.Count > 0))
+                {
+                    try
+                    {
+                        (info.Name, info.Created) = await UpdateLibraryAsync(
+                            connection, group, groupFolder, info.Name).ConfigureAwait(false);
+                    }
+                    catch (Exception ex)
+                    {
+                        _logger.LogError(ex, "Could not create or update the Jellyfin library {Library}", info.Name);
+                        error ??= "Shortcuts were generated, but the Jellyfin library could not be created: " + ex.Message;
+                    }
+                }
+
+                libraries.Add(info);
+            }
+
+            var changedCount = written.Count(kv => kv.Value == "changed");
+            if (changedCount > 0 || libraries.Any(l => l.Created))
+            {
+                _libraryManager.QueueLibraryScan();
+            }
+
+            var result = new StrmGenerationResult
+            {
+                FolderPath = connectionFolder,
+                MediaFiles = scan.MediaFiles.Count,
+                PhotoFiles = scan.ImageFiles.Count,
+                ShortcutsWritten = shortcutCount,
+                PhotosWritten = photoCount,
+                ShortcutsChanged = changedCount,
+                Failed = failed,
+                Libraries = libraries,
+                ErrorMessage = error
+            };
+
+            if (job != null)
+            {
+                job.ShortcutsWritten = shortcutCount;
+                job.PhotosWritten = photoCount;
+                job.MediaFound = scan.MediaFiles.Count;
+                job.PhotosFound = scan.ImageFiles.Count;
+                job.Libraries = libraries;
+                job.ErrorMessage = error;
+            }
+
+            _logger.LogInformation(
+                "Tasia WebDAV: {Shortcuts} shortcuts and {Photos} photos for {Connection} in {Libraries} libraries ({Folder}); {Changed} new/changed, {Failed} failed, {Error}",
+                shortcutCount,
+                photoCount,
+                connection.Name,
+                libraries.Count,
+                connectionFolder,
+                changedCount,
+                failed,
+                error ?? "no errors");
+
+            return result;
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
+    /// <summary>
+    /// Rebuilds shortcuts and the Jellyfin libraries in the background.
+    /// Used when a connection is saved so that media becomes available automatically.
+    /// </summary>
+    public void RegenerateInBackground(WebDavConnection connection, string baseUrl)
+    {
+        StartJob(connection, baseUrl, createLibrary: true);
+    }
+
+    /// <summary>
+    /// Returns the current state of the generated shortcuts and libraries for one connection.
+    /// </summary>
+    public StrmLibraryStatus GetStatus(Guid connectionId)
+    {
+        var folder = GetConnectionFolder(connectionId);
+        var exists = Directory.Exists(folder);
+        var shortcutCount = exists
+            ? Directory.EnumerateFiles(folder, "*.strm", SearchOption.AllDirectories).Count()
+            : 0;
+
+        static int CountPhotos(string path) => Directory.Exists(path)
+            ? Directory.EnumerateFiles(path, "*", SearchOption.AllDirectories).Count(MediaExtensions.IsImage)
+            : 0;
+
+        var libraries = _libraryManager.GetVirtualFolders(true)
+            .Select(v => new
+            {
+                Folder = v.Locations.FirstOrDefault(l => IsInsideFolder(Path.GetFullPath(l), folder)),
+                Info = v
+            })
+            .Where(x => x.Folder != null)
+            .Select(x => new StrmLibraryInfo
+            {
+                Name = x.Info.Name,
+                CollectionType = x.Info.CollectionType?.ToString() ?? "mixed",
+                Folder = x.Folder!,
+                Shortcuts = Directory.Exists(x.Folder)
+                    ? Directory.EnumerateFiles(x.Folder, "*.strm", SearchOption.AllDirectories).Count()
+                    : 0,
+                Photos = CountPhotos(x.Folder!)
+            })
+            .ToList();
+
+        return new StrmLibraryStatus
+        {
+            FolderPath = folder,
+            FolderExists = exists,
+            ShortcutCount = shortcutCount,
+            PhotoCount = CountPhotos(folder),
+            Libraries = libraries
+        };
+    }
+
+    /// <summary>
+    /// Removes the Jellyfin libraries that point at a connection's generated folders,
+    /// but only when the generated folder is the library's only path.
+    /// </summary>
+    public async Task RemoveLibrariesAsync(Guid connectionId)
+    {
+        var folder = GetConnectionFolder(connectionId);
+        var libraries = _libraryManager.GetVirtualFolders(true)
+            .Where(v => v.Locations.Any(l => IsInsideFolder(Path.GetFullPath(l), folder)))
+            .ToList();
+
+        foreach (var library in libraries)
+        {
+            if (library.Locations.Length > 1)
+            {
+                continue;
+            }
+
+            try
+            {
+                await _libraryManager.RemoveVirtualFolder(library.Name, refreshLibrary: true).ConfigureAwait(false);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Could not remove Jellyfin library {Library}", library.Name);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Deletes the generated shortcut tree for one connection.
+    /// </summary>
+    public void RemoveGeneratedFiles(Guid connectionId)
+    {
+        var folder = GetConnectionFolder(connectionId);
+        if (!Directory.Exists(folder))
+        {
+            return;
+        }
+
+        try
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Could not remove generated shortcut folder {Folder}", folder);
+        }
+    }
+
+    /// <summary>
+    /// Removes Jellyfin libraries that point inside the generated folder but are not
+    /// one of the current per-group libraries (for example a library created by an
+    /// older plugin version that pointed at the connection root).
+    /// </summary>
+    private async Task RemoveShadowingLibrariesAsync(string connectionFolder, HashSet<string> expectedFolders)
+    {
+        var candidates = _libraryManager.GetVirtualFolders(true)
+            .Where(v => v.Locations.Length > 0)
+            .Where(v => v.Locations.All(l => IsInsideFolder(Path.GetFullPath(l), connectionFolder)))
+            .Where(v => !v.Locations.Any(l => expectedFolders.Contains(Path.GetFullPath(l))))
+            .ToList();
+
+        foreach (var library in candidates)
+        {
+            try
+            {
+                await _libraryManager.RemoveVirtualFolder(library.Name, refreshLibrary: false).ConfigureAwait(false);
+                _logger.LogInformation("Tasia WebDAV: removed obsolete Jellyfin library {Library}", library.Name);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Could not remove obsolete Jellyfin library {Library}", library.Name);
+            }
+        }
+    }
+
+    private async Task<(string Name, bool Created)> UpdateLibraryAsync(
+        WebDavConnection connection, string group, string folder, string name)
+    {
+        var existing = _libraryManager.GetVirtualFolders(true)
+            .FirstOrDefault(v => v.Locations.Any(l => PathsEqual(l, folder)));
+        if (existing != null)
+        {
+            return (existing.Name, false);
+        }
+
+        var options = new LibraryOptions
+        {
+            PathInfos = [new MediaPathInfo(folder)],
+            EnablePhotos = IsPhotoGroup(group)
+        };
+
+        await _libraryManager.AddVirtualFolder(name, GetCollectionType(group), options, refreshLibrary: false)
+            .ConfigureAwait(false);
+
+        return (name, true);
+    }
+
+    private static string BuildLibraryName(WebDavConnection connection, string group)
+    {
+        return group.Length == 0
+            ? connection.Name
+            : connection.Name + " - " + group;
+    }
+
+    private static CollectionTypeOptions GetCollectionType(string group)
+    {
+        var g = group.ToLowerInvariant();
+        if (g.Contains("movie") || g.Contains("film"))
+        {
+            return CollectionTypeOptions.movies;
+        }
+
+        if (g.Contains("tv") || g.Contains("serie") || g.Contains("show"))
+        {
+            return CollectionTypeOptions.tvshows;
+        }
+
+        if (g.Contains("music") || g.Contains("muzyk"))
+        {
+            return CollectionTypeOptions.music;
+        }
+
+        if (IsPhotoGroup(group))
+        {
+            return CollectionTypeOptions.homevideos;
+        }
+
+        return CollectionTypeOptions.mixed;
+    }
+
+    private static bool IsPhotoGroup(string group)
+    {
+        var g = group.ToLowerInvariant();
+        return g.Contains("photo")
+            || g.Contains("gallery")
+            || g.Contains("picture")
+            || g.Contains("image")
+            || g.Contains("zdjec")
+            || g.Contains("obraz");
+    }
+
+    private void RemoveStaleGeneratedFiles(string folder, IReadOnlyCollection<string> current)
+    {
+        if (!Directory.Exists(folder))
+        {
+            return;
+        }
+
+        var currentSet = new HashSet<string>(
+            current.Select(Path.GetFullPath),
+            StringComparer.Ordinal);
+
+        try
+        {
+            foreach (var file in Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories))
+            {
+                if (string.Equals(Path.GetFileName(file), ManifestFileName, StringComparison.Ordinal))
+                {
+                    continue;
+                }
+
+                if (!currentSet.Contains(Path.GetFullPath(file)))
+                {
+                    File.Delete(file);
+                }
+            }
+
+            PruneEmptyDirectories(folder);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Could not clean up stale generated files in {Folder}", folder);
+        }
+    }
+
+    private static void PruneEmptyDirectories(string folder)
+    {
+        if (!Directory.Exists(folder))
+        {
+            return;
+        }
+
+        foreach (var directory in Directory.EnumerateDirectories(folder, "*", SearchOption.AllDirectories)
+                     .OrderByDescending(d => d.Length))
+        {
+            try
+            {
+                if (!Directory.EnumerateFileSystemEntries(directory).Any())
+                {
+                    Directory.Delete(directory);
+                }
+            }
+            catch
+            {
+                // Best effort only.
+            }
+        }
+    }
+
+    private static void WriteManifest(string folder, Guid connectionId, IReadOnlyCollection<string> shortcuts)
+    {
+        if (!Directory.Exists(folder))
+        {
+            return;
+        }
+
+        var manifest = new StrmManifest
+        {
+            ConnectionId = connectionId,
+            GeneratedAtUtc = DateTime.UtcNow,
+            Shortcuts = shortcuts.Select(Path.GetFileName).ToList()
+        };
+
+        File.WriteAllText(
+            Path.Combine(folder, ManifestFileName),
+            JsonSerializer.Serialize(manifest, ManifestJsonOptions));
+    }
+
+    private static string? BuildLocalRelativePath(string remoteRelativePath, bool shortcut = true)
+    {
+        var segments = remoteRelativePath.Split('/', StringSplitOptions.RemoveEmptyEntries);
+        if (segments.Length == 0)
+        {
+            return null;
+        }
+
+        var sanitized = new List<string>(segments.Length);
+        for (var i = 0; i < segments.Length; i++)
+        {
+            var segment = SanitizeSegment(segments[i]);
+            if (string.IsNullOrEmpty(segment))
+            {
+                return null;
+            }
+
+            if (shortcut && i == segments.Length - 1)
+            {
+                var name = Path.GetFileNameWithoutExtension(segment);
+                if (string.IsNullOrWhiteSpace(name))
+                {
+                    return null;
+                }
+
+                segment = name + ".strm";
+            }
+
+            sanitized.Add(segment);
+        }
+
+        return Path.Combine(sanitized.ToArray());
+    }
+
+    private static string SanitizeSegment(string segment)
+    {
+        var invalid = Path.GetInvalidFileNameChars();
+        var builder = new StringBuilder(segment.Length);
+        foreach (var ch in segment)
+        {
+            builder.Append(invalid.Contains(ch) || char.IsControl(ch) ? '_' : ch);
+        }
+
+        var result = builder.ToString().Trim().TrimEnd('.');
+        return result is "." or ".." ? string.Empty : result;
+    }
+
+    private static string EncodeRelativePath(string relativePath)
+    {
+        return string.Join(
+            "/",
+            relativePath
+                .Split('/', StringSplitOptions.RemoveEmptyEntries)
+                .Select(Uri.EscapeDataString));
+    }
+
+    private static bool IsInsideFolder(string path, string folder)
+    {
+        var normalizedFolder = Path.GetFullPath(folder).TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
+        return path.Equals(Path.GetFullPath(folder), StringComparison.Ordinal) ||
+               path.StartsWith(normalizedFolder, StringComparison.Ordinal);
+    }
+
+    private static bool PathsEqual(string left, string right)
+    {
+        return string.Equals(
+            Path.GetFullPath(left).TrimEnd(Path.DirectorySeparatorChar),
+            Path.GetFullPath(right).TrimEnd(Path.DirectorySeparatorChar),
+            StringComparison.Ordinal);
+    }
+
+    private sealed class StrmManifest
+    {
+        public Guid ConnectionId { get; set; }
+
+        public DateTime GeneratedAtUtc { get; set; }
+
+        public List<string> Shortcuts { get; set; } = [];
+    }
+}
+
+/// <summary>
+/// One Jellyfin library generated from a top-level remote folder.
+/// </summary>
+public sealed class StrmLibraryInfo
+{
+    public string Name { get; set; } = string.Empty;
+
+    public string Folder { get; set; } = string.Empty;
+
+    public string CollectionType { get; set; } = "mixed";
+
+    public int Shortcuts { get; set; }
+
+    /// <summary>
+    /// Gets or sets the number of mirrored photo files in this library.
+    /// </summary>
+    public int Photos { get; set; }
+
+    public bool Created { get; set; }
+}
+
+/// <summary>
+/// Progress and result of a background library build.
+/// </summary>
+public sealed class StrmJobState
+{
+    public Guid ConnectionId { get; set; }
+
+    public string ConnectionName { get; set; } = string.Empty;
+
+    public bool Running { get; set; }
+
+    public string Phase { get; set; } = "idle";
+
+    public DateTime StartedAtUtc { get; set; }
+
+    public DateTime? CompletedAtUtc { get; set; }
+
+    public int DirectoriesScanned { get; set; }
+
+    public int MediaFound { get; set; }
+
+    public int PhotosFound { get; set; }
+
+    public int ShortcutsWritten { get; set; }
+
+    public int PhotosWritten { get; set; }
+
+    public string FolderPath { get; set; } = string.Empty;
+
+    public List<StrmLibraryInfo> Libraries { get; set; } = [];
+
+    public string? ErrorMessage { get; set; }
+}
+
+/// <summary>
+/// Result of generating .strm shortcuts for a WebDAV connection.
+/// </summary>
+public sealed class StrmGenerationResult
+{
+    public string FolderPath { get; set; } = string.Empty;
+
+    public int MediaFiles { get; set; }
+
+    public int PhotoFiles { get; set; }
+
+    public int ShortcutsWritten { get; set; }
+
+    public int PhotosWritten { get; set; }
+
+    /// <summary>
+    /// Gets or sets the number of shortcuts that were created or updated.
+    /// </summary>
+    public int ShortcutsChanged { get; set; }
+
+    public int Failed { get; set; }
+
+    public List<StrmLibraryInfo> Libraries { get; set; } = [];
+
+    public string? ErrorMessage { get; set; }
+}
+
+/// <summary>
+/// Current state of the generated shortcuts for one connection.
+/// </summary>
+public sealed class StrmLibraryStatus
+{
+    public string FolderPath { get; set; } = string.Empty;
+
+    public bool FolderExists { get; set; }
+
+    public int ShortcutCount { get; set; }
+
+    public int PhotoCount { get; set; }
+
+    public List<StrmLibraryInfo> Libraries { get; set; } = [];
+}

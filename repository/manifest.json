@@ -5,12 +5,12 @@
     "guid": "5f637190-C5BB-4391-9CD7-37DC53F2335D",
     "imageUrl": "https://raw.githubusercontent.com/tasia-ai/jellyfin-extensions/main/repository/icon-webdav.png",
     "name": "Tasia WebDAV",
-    "overview": "Connect Jellyfin to remote WebDAV servers. Supports unlimited connections, Basic, Digest, anonymous, and token auth, AES-256-GCM encrypted credentials, PROPFIND directory enumeration with recursive scanning, HTTP Range requests for Direct Play/Direct Stream/seeking, authenticated plugin-managed streaming endpoint (no credentials in URLs), directory listing cache with configurable expiration, background synchronization via Jellyfin scheduled tasks, connection testing, diagnostics, enable/disable, path traversal protection, TLS validation, redirect validation, and read-only remote access (library removal does not delete remote files).",
+    "overview": "Connect Jellyfin to remote WebDAV servers. Supports unlimited connections, Basic, Digest, anonymous, and token auth, AES-256-GCM encrypted credentials, PROPFIND directory enumeration with recursive scanning, HTTP Range requests for Direct Play/Direct Stream/seeking, authenticated plugin-managed streaming endpoint (no credentials in URLs), directory listing cache with configurable expiration, background synchronization via Jellyfin scheduled tasks, connection testing, diagnostics, enable/disable, path traversal protection, TLS validation, redirect validation, and read-only remote access (library removal does not delete remote files). Automatically creates one Jellyfin library per top-level WebDAV folder.",
     "owner": "tasia-ai",
     "versions": [
       {
         "changelog": "## [1.0.0] - 2026-12-08\n\n### Features\n- Native WebDAV client plugin for Jellyfin 12\n- Unlimited WebDAV connections with Basic, Digest, anonymous, and token auth\n- AES-256-GCM encrypted credential storage\n- PROPFIND directory enumeration with recursive scanning\n- HTTP Range requests for Direct Play, Direct Stream, and seeking\n- Authenticated plugin-managed streaming endpoint (no credentials in URLs)\n- Directory listing cache with configurable expiration\n- Background synchronization via Jellyfin scheduled tasks\n- Connection testing, diagnostics, enable/disable\n- Path traversal protection, TLS validation, redirect validation\n- Read-only remote access; library removal does not delete remote files\n",
-        "checksum": "ef4e1fd96966441f1f09126108f4ce69",
+        "checksum": "bd2e5f3d80645016b69c3052f66b54af",
         "sourceUrl": "https://github.com/tasia-ai/jellyfin-extensions/raw/main/repository/Tasia.WebDav.1.0.0.zip",
         "targetAbi": "12.4.0.0",
         "timestamp": "2026-12-08T11:00:00Z",
@@ -18,11 +18,19 @@
       },
       {
         "changelog": "## [1.0.1] - 2026-12-08\n\n### Fixes\n- Fixed parameterless constructor for Jellyfin 12.x plugin discovery\n- Fixed ILibraryManager null handling during early plugin registration\n- Fixed DI registration of Plugin instance for WebDavMediaSourceProvider\n- Both plugins now load successfully on Jellyfin 12.4.0\n",
-        "checksum": "4deec8a10d9b7524e91c73c50e80c1f2",
+        "checksum": "ef4e1fd96966441f1f09126108f4ce69",
         "sourceUrl": "https://github.com/tasia-ai/jellyfin-extensions/raw/main/repository/Tasia.WebDav.1.0.1.zip",
         "targetAbi": "12.4.0.0",
         "timestamp": "2026-12-08T12:00:00Z",
         "version": "1.0.1"
+      },
+      {
+        "changelog": "## [1.0.2] - 2026-12-09\n\n### Fixes\n- Fixed recursive PROPFIND self-listing that made scans loop and exhaust WebDAV rate limits\n- Breadth-first crawl now skips thumbnail/cache folders (thumbs, .cache, @eaDir, #recycle)\n- Streaming no longer disposes the shared HTTP client, so playback no longer interrupts a running scan\n- One Jellyfin library per top-level remote folder (movies, tvshows, music, other)\n- Obsolete root library is removed automatically; stale generated folders and shortcuts are pruned\n- Library creation no longer blocks the background job; a single library scan is queued at the end\n- Partial scans still create libraries so media is usable while the rest is indexed\n- Music playback: audio shortcuts now resolve to the remote stream URL, so songs play instead of returning the .strm text\n- Photo libraries: images in photo/gallery folders are mirrored locally and shown as a Jellyfin photo library (home videos with photos enabled)\n",
+        "checksum": "103df09f544a0d8ab161e1f1d2ed90f8",
+        "sourceUrl": "https://github.com/tasia-ai/jellyfin-extensions/raw/main/repository/Tasia.WebDav.1.0.2.zip",
+        "targetAbi": "12.4.0.0",
+        "timestamp": "2026-12-09T02:50:00Z",
+        "version": "1.0.2"
       }
     ]
   },

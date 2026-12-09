@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Jellyfin.Plugin.TasiaWebDav.Services;
@@ -14,27 +15,42 @@ public class WebDavSyncTask : IScheduledTask
 {
     public const string TaskKey = "TasiaWebDav_Sync";
 
+    private readonly Plugin _plugin;
     private readonly LibraryScanner _libraryScanner;
     private readonly ConnectionManager _connectionManager;
+    private readonly StrmLibraryService _strmLibrary;
 
-    public WebDavSyncTask(LibraryScanner libraryScanner, ConnectionManager connectionManager)
+    public WebDavSyncTask(
+        Plugin plugin,
+        LibraryScanner libraryScanner,
+        ConnectionManager connectionManager,
+        StrmLibraryService strmLibrary)
     {
+        _plugin = plugin;
         _libraryScanner = libraryScanner;
         _connectionManager = connectionManager;
+        _strmLibrary = strmLibrary;
     }
 
     public string Name => "Tasia WebDAV Sync";
 
     public string Key => TaskKey;
 
-    public string Description => "Synchronizes enabled WebDAV connections and refreshes directory caches.";
+    public string Description => "Synchronizes enabled WebDAV connections, refreshes directory caches and updates generated libraries.";
 
     public string Category => "Media Management";
 
-    public Task ExecuteAsync(IProgress<double> progress, CancellationToken cancellationToken)
+    public async Task ExecuteAsync(IProgress<double> progress, CancellationToken cancellationToken)
     {
+        if (!_plugin.Configuration.BackgroundSyncEnabled)
+        {
+            progress.Report(100);
+            return;
+        }
+
         var connections = _connectionManager.GetConnections();
         var enabled = connections.Where(c => c.IsEnabled).ToList();
+        var baseUrl = _plugin.Configuration.StreamBaseUrl;
         var count = 0;
 
         foreach (var connection in enabled)
@@ -44,8 +60,16 @@ public class WebDavSyncTask : IScheduledTask
             try
             {
                 // Refresh the root directory cache for each enabled connection.
-                _libraryScanner.ScanDirectoryAsync(connection, "/", cancellationToken, recursive: false)
-                    .GetAwaiter().GetResult();
+                await _libraryScanner.ScanDirectoryAsync(connection, "/", cancellationToken, recursive: false)
+                    .ConfigureAwait(false);
+
+                // Regenerate shortcuts for every enabled connection. New remote files
+                // then appear in the matching Jellyfin library on the next scan.
+                if (!string.IsNullOrWhiteSpace(baseUrl))
+                {
+                    await _strmLibrary.GenerateAsync(connection, baseUrl, createLibrary: true, cancellationToken)
+                        .ConfigureAwait(false);
+                }
             }
             catch (OperationCanceledException)
             {
@@ -62,13 +86,21 @@ public class WebDavSyncTask : IScheduledTask
 
         // Clean up expired cache entries.
         _libraryScanner.ClearExpiredCache();
-
-        return Task.CompletedTask;
     }
 
     public IEnumerable<TaskTriggerInfo> GetDefaultTriggers()
     {
-        // No automatic sync schedule - users trigger sync manually via the dashboard.
-        return Array.Empty<TaskTriggerInfo>();
+        // Runs periodically so new WebDAV files show up in Jellyfin automatically.
+        // The interval can be changed in Dashboard > Scheduled Tasks, and background
+        // sync can be turned off in the plugin settings.
+        var minutes = Math.Clamp(_plugin.Configuration.BackgroundSyncIntervalMinutes, 15, 24 * 60);
+        return new[]
+        {
+            new TaskTriggerInfo
+            {
+                Type = TaskTriggerInfoType.IntervalTrigger,
+                IntervalTicks = TimeSpan.FromMinutes(minutes).Ticks
+            }
+        };
     }
 }

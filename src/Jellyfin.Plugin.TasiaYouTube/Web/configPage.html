@@ -3,6 +3,9 @@
 <head>
     <meta charset="utf-8" />
     <title>Tasia YouTube Browser - Configuration</title>
+</head>
+<body>
+<div data-role="page" class="page type-interior pluginConfigurationPage">
     <style>
         body { font-family: Segoe UI, Tahoma, Geneva, Verdana, sans-serif; margin: 20px; background: #1a1a1a; color: #eee; }
         h1 { font-size: 1.5em; margin-bottom: 10px; color: #ff0000; }
@@ -30,8 +33,6 @@
         .badge.bad { background: #8a2d2d; color: #fff; }
         pre { background: #333; padding: 8px; border-radius: 4px; font-size: 0.85em; overflow: auto; max-width: 100%; }
     </style>
-</head>
-<body>
 <h1>Tasia YouTube Browser</h1>
 <p class="small">Integrate YouTube discovery and browsing into Jellyfin.</p>
 
@@ -101,9 +102,10 @@
 <script>
         // --- Jellyfin authenticated API client ---
         async function apiFetch(path, options = {}) {
-            const baseUrl = window.location.origin;
-            const url = path.startsWith('http') ? path : baseUrl + '/TasiaYouTube/Api' + path;
+            const url = ApiClient.getUrl('TasiaYouTube/Api' + path);
             options.credentials = 'include';
+            options.headers = { 'Accept': 'application/json; profile="CamelCase"', ...options.headers };
+            ApiClient.setRequestHeaders(options.headers);
             const r = await fetch(url, options);
             if (r.status === 401) {
                 const el = document.getElementById('settingsMsg') || document.getElementById('apiMsg');
@@ -168,5 +170,6 @@
 
     load();
 </script>
+</div>
 </body>
 </html>

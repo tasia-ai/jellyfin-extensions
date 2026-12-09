@@ -172,6 +172,14 @@ public class WebDavClient : IDisposable
         request.Headers.TryAddWithoutValidation("Depth", depth);
 
         var response = await SendWithAuthAndRetryAsync(request, cancellationToken).ConfigureAwait(false);
+        if (!response.IsSuccessStatusCode)
+        {
+            var status = $"WebDAV server returned {(int)response.StatusCode} {response.ReasonPhrase} for {url}. "
+                + "Check the server URL (including any WebDAV base path such as /dav or /remote.php/dav) and the remote base path.";
+            response.Dispose();
+            throw new HttpRequestException(status);
+        }
+
         var body = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
 
         return ParsePropfindResponse(body, url);
@@ -210,7 +218,7 @@ public class WebDavClient : IDisposable
     /// <param name="range">The HTTP Range header value (e.g. "bytes=0-1023").</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The stream and total content length.</returns>
-    public async Task<(Stream Stream, long? ContentLength, bool SupportsRange)> GetRangeStreamAsync(
+    public async Task<(Stream Stream, long? ContentLength, bool SupportsRange, string? ContentRange, int StatusCode)> GetRangeStreamAsync(
         string relativePath, string? range, CancellationToken cancellationToken)
     {
         var url = BuildUrl(relativePath);
@@ -230,75 +238,101 @@ public class WebDavClient : IDisposable
         }
 
         var response = await SendWithAuthAndRetryAsync(request, cancellationToken).ConfigureAwait(false);
+        if (!response.IsSuccessStatusCode)
+        {
+            var status = $"WebDAV server returned {(int)response.StatusCode} {response.ReasonPhrase} for the requested media file.";
+            response.Dispose();
+            throw new HttpRequestException(status);
+        }
 
         bool supportsRange = response.Headers.AcceptRanges.Contains("bytes") ||
                              response.StatusCode == System.Net.HttpStatusCode.PartialContent;
 
         var stream = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
-        return (stream, response.Content.Headers.ContentLength, supportsRange);
+        return (
+            stream,
+            response.Content.Headers.ContentLength,
+            supportsRange,
+            response.Content.Headers.ContentRange?.ToString(),
+            (int)response.StatusCode);
     }
 
     /// <summary>
-    /// Tests the connection by PROPFINDing the root path.
+    /// Tests the connection by PROPFINDing the configured base path.
     /// </summary>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>True if the connection succeeded.</returns>
     public async Task<bool> TestConnectionAsync(CancellationToken cancellationToken)
     {
-        try
-        {
-            await PropfindAsync("/", cancellationToken, depth: "0").ConfigureAwait(false);
-            return true;
-        }
-        catch
-        {
-            return false;
-        }
+        await PropfindAsync("/", cancellationToken, depth: "0").ConfigureAwait(false);
+        return true;
     }
 
     private async Task<HttpResponseMessage> SendWithAuthAndRetryAsync(
         HttpRequestMessage request, CancellationToken cancellationToken)
     {
+        var method = request.Method;
+        var uri = request.RequestUri ?? throw new InvalidOperationException("WebDAV request URI is missing.");
+
+        string? bodyText = null;
+        string? bodyContentType = null;
+        if (request.Content != null)
+        {
+            bodyText = await request.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+            bodyContentType = request.Content.Headers.ContentType?.ToString();
+        }
+
+        var templateHeaders = request.Headers
+            .Select(h => new KeyValuePair<string, string[]>(h.Key, h.Value.ToArray()))
+            .ToList();
+
+        // HttpRequestMessage instances cannot be sent twice, so every attempt gets
+        // a fresh message (retries, Digest challenge replay and Range requests).
+        HttpRequestMessage CreateMessage()
+        {
+            var message = new HttpRequestMessage(method, uri);
+            if (bodyText != null)
+            {
+                message.Content = new StringContent(bodyText, Encoding.UTF8, "application/xml");
+                if (bodyContentType != null &&
+                    System.Net.Http.Headers.MediaTypeHeaderValue.TryParse(bodyContentType, out var parsedType))
+                {
+                    message.Content.Headers.ContentType = parsedType;
+                }
+            }
+
+            foreach (var header in templateHeaders)
+            {
+                message.Headers.TryAddWithoutValidation(header.Key, header.Value);
+            }
+
+            return message;
+        }
+
         var lastException = default(Exception?);
         var attempts = _connection.MaxRetryAttempts > 0 ? _connection.MaxRetryAttempts : 1;
+        string? digestAuthorization = null;
+        var digestHandled = false;
+        var rateLimitWaits = 0;
 
-        for (int i = 0; i < attempts; i++)
+        for (var i = 0; i < attempts; i++)
         {
+            cancellationToken.ThrowIfCancellationRequested();
+
+            using var message = CreateMessage();
+            if (digestAuthorization == null)
+            {
+                ApplyAuthentication(message);
+            }
+            else
+            {
+                message.Headers.TryAddWithoutValidation("Authorization", digestAuthorization);
+            }
+
+            HttpResponseMessage response;
             try
             {
-                ApplyAuthentication(request);
-                var response = await _httpClient.SendAsync(request, cancellationToken).ConfigureAwait(false);
-
-                // Handle 401 with Basic/Digest by retrying once with auth (already applied on first attempt,
-                // but digest may need a nonce challenge response).
-                if (response.StatusCode == HttpStatusCode.Unauthorized && _connection.AuthenticationType == AuthType.Digest && i < attempts - 1)
-                {
-                    // Digest: read challenge, compute response, retry.
-                    var challenge = response.Headers.WwwAuthenticate
-                        .FirstOrDefault(h => h.Scheme == "Digest")?.Parameter;
-                    if (challenge != null)
-                    {
-                        request = new HttpRequestMessage(request.Method, request.RequestUri);
-                        foreach (var h in request.Headers) { } // headers already cleared by new message
-                        ApplyDigestAuthentication(request, challenge, _httpClient.DefaultRequestHeaders);
-                        response = await _httpClient.SendAsync(request, cancellationToken).ConfigureAwait(false);
-                    }
-                }
-
-                if (response.IsSuccessStatusCode)
-                {
-                    return response;
-                }
-
-                // For non-success but non-retryable statuses, return as-is.
-                if (response.StatusCode == HttpStatusCode.NotFound ||
-                    response.StatusCode == HttpStatusCode.Forbidden ||
-                    response.StatusCode == HttpStatusCode.Unauthorized)
-                {
-                    return response;
-                }
-
-                lastException = new HttpRequestException($"HTTP {(int)response.StatusCode} {response.StatusCode}");
+                response = await _httpClient.SendAsync(message, cancellationToken).ConfigureAwait(false);
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
@@ -307,12 +341,83 @@ public class WebDavClient : IDisposable
             catch (Exception ex)
             {
                 lastException = ex;
+                await DelayBeforeRetryAsync(i, cancellationToken).ConfigureAwait(false);
+                continue;
             }
 
-            await Task.Delay(TimeSpan.FromSeconds(Math.Pow(2, i)), cancellationToken).ConfigureAwait(false);
+            // Digest needs one extra round trip: read the challenge, then replay with credentials.
+            if (response.StatusCode == HttpStatusCode.Unauthorized &&
+                _connection.AuthenticationType == AuthType.Digest &&
+                !digestHandled)
+            {
+                var challenge = response.Headers.WwwAuthenticate
+                    .FirstOrDefault(h => h.Scheme == "Digest")?.Parameter;
+                response.Dispose();
+                if (challenge == null)
+                {
+                    throw new HttpRequestException("The WebDAV server requested Digest authentication but did not send a Digest challenge.");
+                }
+
+                using var digestRequest = CreateMessage();
+                ApplyDigestAuthentication(digestRequest, challenge, _httpClient.DefaultRequestHeaders);
+                digestAuthorization = digestRequest.Headers.Authorization?.ToString();
+                digestHandled = true;
+                i--; // The extra replay does not consume a retry.
+                continue;
+            }
+
+            if (response.IsSuccessStatusCode)
+            {
+                return response;
+            }
+
+            // Rate limiting: wait exactly as long as the server asks, then retry.
+            if (response.StatusCode == (HttpStatusCode)429 && rateLimitWaits < 5)
+            {
+                var wait = GetRateLimitWait(response);
+                response.Dispose();
+                rateLimitWaits++;
+                i--;
+                await Task.Delay(wait, cancellationToken).ConfigureAwait(false);
+                continue;
+            }
+
+            // Non-retryable statuses are returned as-is for the caller to interpret.
+            if (response.StatusCode == HttpStatusCode.NotFound ||
+                response.StatusCode == HttpStatusCode.Forbidden ||
+                response.StatusCode == HttpStatusCode.Unauthorized)
+            {
+                return response;
+            }
+
+            lastException = new HttpRequestException($"HTTP {(int)response.StatusCode} {response.StatusCode}");
+            response.Dispose();
+            await DelayBeforeRetryAsync(i, cancellationToken).ConfigureAwait(false);
         }
 
         throw lastException ?? new InvalidOperationException("WebDAV request failed after retries.");
+    }
+
+    private static TimeSpan GetRateLimitWait(HttpResponseMessage response)
+    {
+        if (response.Headers.RetryAfter?.Delta is { } delta && delta > TimeSpan.Zero)
+        {
+            return delta > TimeSpan.FromMinutes(16) ? TimeSpan.FromMinutes(16) : delta;
+        }
+
+        if (response.Headers.TryGetValues("ratelimit-reset", out var resetValues) &&
+            int.TryParse(resetValues.FirstOrDefault(), out var resetSeconds) && resetSeconds > 0)
+        {
+            return TimeSpan.FromSeconds(Math.Min(resetSeconds + 2, 16 * 60));
+        }
+
+        return TimeSpan.FromSeconds(30);
+    }
+
+    private static Task DelayBeforeRetryAsync(int attempt, CancellationToken cancellationToken)
+    {
+        var seconds = Math.Min(Math.Pow(2, attempt), 10);
+        return Task.Delay(TimeSpan.FromSeconds(seconds), cancellationToken);
     }
 
     private void ApplyAuthentication(HttpRequestMessage request)
@@ -415,6 +520,9 @@ public class WebDavClient : IDisposable
         {
             var doc = XDocument.Parse(body);
             var ns = XNamespace.Get("DAV:");
+            var basePath = Uri.UnescapeDataString(new Uri(BuildUrl(string.Empty)).AbsolutePath).TrimEnd('/');
+            var requestUri = new Uri(requestUrl);
+            var requestedPath = Uri.UnescapeDataString(requestUri.AbsolutePath).TrimEnd('/');
             foreach (var response in doc.Descendants(ns + "response"))
             {
                 var href = response.Element(ns + "href")?.Value;
@@ -423,20 +531,50 @@ public class WebDavClient : IDisposable
                     continue;
                 }
 
-                var decoded = Uri.UnescapeDataString(href);
-                var name = System.IO.Path.GetFileName(decoded.TrimEnd('/'));
+                // Resolve absolute URLs and absolute paths (most servers) or relative hrefs.
+                if (!Uri.TryCreate(requestUri, href, out var itemUri))
+                {
+                    continue;
+                }
+
+                var itemPath = Uri.UnescapeDataString(itemUri.AbsolutePath).TrimEnd('/');
+                string relativePath;
+                if (itemPath.Length == 0 ||
+                    string.Equals(itemPath, requestedPath, StringComparison.OrdinalIgnoreCase) ||
+                    string.Equals(itemPath, basePath, StringComparison.OrdinalIgnoreCase))
+                {
+                    // The listing's own entry (the requested directory or the connection root).
+                    relativePath = string.Empty;
+                }
+                else if (itemPath.StartsWith(basePath + "/", StringComparison.OrdinalIgnoreCase))
+                {
+                    relativePath = itemPath.Substring(basePath.Length + 1);
+                }
+                else
+                {
+                    // Outside the configured base path: keep the server path so it stays visible.
+                    relativePath = itemPath.TrimStart('/');
+                }
+
                 var propstat = response.Element(ns + "propstat");
                 var prop = propstat?.Element(ns + "prop");
 
                 var resourcetype = prop?.Element(ns + "resourcetype");
                 bool isCollection = resourcetype?.Element(ns + "collection") != null;
 
+                var nameSource = relativePath.Length > 0 ? relativePath : basePath;
+                var name = System.IO.Path.GetFileName(nameSource);
+                if (string.IsNullOrEmpty(name))
+                {
+                    name = "/";
+                }
+
                 var item = new WebDavItem
                 {
-                    Href = decoded,
+                    Href = href,
                     Name = name,
                     IsCollection = isCollection,
-                    RelativePath = ExtractRelativePath(decoded, requestUrl)
+                    RelativePath = relativePath
                 };
 
                 var len = prop?.Element(ns + "getcontentlength")?.Value;
@@ -463,21 +601,6 @@ public class WebDavClient : IDisposable
         }
 
         return items;
-    }
-
-    private static string? ExtractRelativePath(string decodedHref, string requestUrl)
-    {
-        try
-        {
-            var baseUri = new Uri(requestUrl);
-            var hrefUri = new Uri(decodedHref);
-            var relative = Uri.UnescapeDataString(baseUri.MakeRelativeUri(hrefUri).ToString());
-            return relative;
-        }
-        catch
-        {
-            return null;
-        }
     }
 
     public void Dispose()

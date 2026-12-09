@@ -149,26 +149,13 @@ public class Plugin : BasePlugin<PluginConfiguration>, IHasWebPages, IPluginServ
     /// <inheritdoc />
     public void RegisterServices(IServiceCollection serviceCollection, IServerApplicationHost applicationHost)
     {
-        _connectionManager = new ConnectionManager(this);
-        _libraryScanner = new LibraryScanner(this, _connectionManager);
-
-        // Resolve ILibraryManager from the host's service provider for library permission checks.
-        // May be null during early plugin registration; handled lazily in authorization.
-        var libraryManager = applicationHost.ServiceProvider?.GetService<ILibraryManager>();
-
-        _authorization = new WebDavAuthorization(_connectionManager, libraryManager);
-        _streamingController = new WebDavStreamingController(_connectionManager, _libraryScanner, _authorization);
-        _apiController = new WebDavApiController(this, _connectionManager, _libraryScanner, _authorization);
-        _mediaSourceProvider = new WebDavMediaSourceProvider(this, _connectionManager, _libraryScanner);
-
-        // Register services for DI. Jellyfin auto-discovers IMediaSourceProvider implementations.
-        serviceCollection.AddSingleton(this);
-        serviceCollection.AddSingleton(_connectionManager);
-        serviceCollection.AddSingleton(_libraryScanner);
-        serviceCollection.AddSingleton<IWebDavAuthorization>(_authorization);
-        serviceCollection.AddSingleton(_streamingController);
-        serviceCollection.AddSingleton(_apiController);
-        serviceCollection.AddSingleton<IMediaSourceProvider>(_mediaSourceProvider);
+        // Jellyfin constructs the registrator before it constructs the real plugin.
+        // Resolve the latter lazily, after the server has supplied its paths and serializer.
+        serviceCollection.AddSingleton(_ => Instance ?? throw new InvalidOperationException("WebDAV plugin is not initialized."));
+        serviceCollection.AddSingleton<ConnectionManager>();
+        serviceCollection.AddSingleton<LibraryScanner>();
+        serviceCollection.AddSingleton<StrmLibraryService>();
+        serviceCollection.AddSingleton<IWebDavAuthorization, WebDavAuthorization>();
     }
 
     /// <summary>

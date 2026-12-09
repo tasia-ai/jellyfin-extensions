@@ -43,14 +43,15 @@ public class WebDavItem
     public string? ContentType { get; set; }
 
     /// <summary>
-    /// Gets or sets the relative path from the connection base path.
+    /// Gets or sets the path of this item relative to the connection's base path.
     /// </summary>
     public string? RelativePath { get; set; }
 
     /// <summary>
-    /// Gets the full resolved path on the WebDAV server.
+    /// Gets the path of this item relative to the connection's base path.
+    /// Empty for the entry that represents the listing's own directory.
     /// </summary>
-    public string FullPath => string.IsNullOrEmpty(RelativePath) ? Name : RelativePath.TrimEnd('/') + "/" + Name;
+    public string FullPath => RelativePath ?? string.Empty;
 }
 
 /// <summary>
@@ -152,15 +153,22 @@ public static class MediaExtensions
 
     private static readonly HashSet<string> Nfo = new(StringComparer.OrdinalIgnoreCase) { ".nfo" };
 
+    private static readonly HashSet<string> Image = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ".jpg", ".jpeg", ".jfif", ".png", ".webp", ".gif", ".bmp", ".tif", ".tiff", ".avif", ".heic", ".heif"
+    };
+
     public static bool IsVideo(string path) => Video.Contains(System.IO.Path.GetExtension(path));
     public static bool IsAudio(string path) => Audio.Contains(System.IO.Path.GetExtension(path));
     public static bool IsSubtitle(string path) => Subtitle.Contains(System.IO.Path.GetExtension(path));
     public static bool IsNfo(string path) => Nfo.Contains(System.IO.Path.GetExtension(path));
+    public static bool IsImage(string path) => Image.Contains(System.IO.Path.GetExtension(path));
     public static bool IsMedia(string path) => IsVideo(path) || IsAudio(path);
     public static string MediaType(string path)
     {
         if (IsVideo(path)) return "video";
         if (IsAudio(path)) return "audio";
+        if (IsImage(path)) return "photo";
         if (IsSubtitle(path)) return "subtitle";
         return "unknown";
     }

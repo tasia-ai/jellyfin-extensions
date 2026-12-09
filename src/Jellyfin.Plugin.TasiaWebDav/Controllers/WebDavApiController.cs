@@ -26,17 +26,20 @@ public class WebDavApiController : ControllerBase
     private readonly Plugin _plugin;
     private readonly ConnectionManager _connectionManager;
     private readonly LibraryScanner _libraryScanner;
+    private readonly StrmLibraryService _strmLibrary;
     private readonly IWebDavAuthorization _authorization;
 
     public WebDavApiController(
         Plugin plugin,
         ConnectionManager connectionManager,
         LibraryScanner libraryScanner,
+        StrmLibraryService strmLibrary,
         IWebDavAuthorization authorization)
     {
         _plugin = plugin;
         _connectionManager = connectionManager;
         _libraryScanner = libraryScanner;
+        _strmLibrary = strmLibrary;
         _authorization = authorization;
     }
 
@@ -49,6 +52,7 @@ public class WebDavApiController : ControllerBase
 
         var claim = HttpContext.User.Claims.FirstOrDefault(c =>
             c.Type == ClaimTypes.NameIdentifier ||
+            c.Type == "Jellyfin-UserId" ||
             c.Type == "sub" ||
             c.Type == "uid");
         if (claim != null && Guid.TryParse(claim.Value, out var parsed))
@@ -70,6 +74,8 @@ public class WebDavApiController : ControllerBase
     [HttpGet("connections")]
     public IActionResult GetConnections()
     {
+        if (GetUserId() == null) return Unauthorized();
+        if (!IsAdmin(HttpContext)) return Forbid();
         var conns = _connectionManager.GetConnections().Select(c => new
         {
             c.Id,
@@ -100,24 +106,52 @@ public class WebDavApiController : ControllerBase
     [HttpPost("connections")]
     public IActionResult SaveConnection([FromBody] WebDavConnectionDto dto)
     {
+        if (GetUserId() == null) return Unauthorized();
+        if (!IsAdmin(HttpContext)) return Forbid();
         if (string.IsNullOrWhiteSpace(dto.Name) || string.IsNullOrWhiteSpace(dto.ServerUrl))
         {
             return BadRequest(new { error = "Name and server URL are required." });
         }
 
         var protector = CredentialProtector.Current;
+        var existing = dto.Id.HasValue ? _connectionManager.GetConnection(dto.Id.Value) : null;
+
+        // Accept a pasted full URL (including any WebDAV base path such as /dav).
+        var serverUrl = dto.ServerUrl.Trim();
+        var useHttps = dto.UseHttps ?? true;
+        if (serverUrl.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
+        {
+            serverUrl = serverUrl.Substring("https://".Length);
+            useHttps = true;
+        }
+        else if (serverUrl.StartsWith("http://", StringComparison.OrdinalIgnoreCase))
+        {
+            serverUrl = serverUrl.Substring("http://".Length);
+            useHttps = false;
+        }
+
+        serverUrl = serverUrl.TrimEnd('/');
+        if (serverUrl.Length == 0)
+        {
+            return BadRequest(new { error = "Server URL is required." });
+        }
+
         var connection = new WebDavConnection
         {
             Id = dto.Id ?? Guid.NewGuid(),
             Name = dto.Name,
-            ServerUrl = dto.ServerUrl,
+            ServerUrl = serverUrl,
             Port = dto.Port ?? 443,
-            UseHttps = dto.UseHttps ?? true,
+            UseHttps = useHttps,
             RemotePath = string.IsNullOrWhiteSpace(dto.RemotePath) ? "/" : dto.RemotePath,
             AuthenticationType = dto.AuthenticationType ?? AuthType.None,
             Username = dto.Username ?? string.Empty,
-            EncryptedPassword = protector.Encrypt(dto.Password),
-            EncryptedBearerToken = protector.Encrypt(dto.BearerToken),
+            EncryptedPassword = string.IsNullOrEmpty(dto.Password) && existing != null
+                ? existing.EncryptedPassword
+                : protector.Encrypt(dto.Password),
+            EncryptedBearerToken = string.IsNullOrEmpty(dto.BearerToken) && existing != null
+                ? existing.EncryptedBearerToken
+                : protector.Encrypt(dto.BearerToken),
             CustomHeadersJson = dto.CustomHeadersJson,
             ConnectionTimeoutSeconds = dto.ConnectionTimeoutSeconds ?? 30,
             MaxRetryAttempts = dto.MaxRetryAttempts ?? 3,
@@ -125,6 +159,22 @@ public class WebDavApiController : ControllerBase
         };
 
         _connectionManager.SaveConnection(connection);
+
+        // Build the Jellyfin library automatically so new connections appear in
+        // Dashboard > Libraries without an extra manual step.
+        if (connection.IsEnabled)
+        {
+            var canConnect = connection.AuthenticationType == AuthType.None
+                || !string.IsNullOrEmpty(connection.EncryptedPassword)
+                || !string.IsNullOrEmpty(connection.EncryptedBearerToken);
+            var baseUrl = ResolveBaseUrl(null);
+            if (canConnect && baseUrl != null)
+            {
+                _strmLibrary.EnsureStreamToken();
+                _strmLibrary.RegenerateInBackground(connection, baseUrl);
+            }
+        }
+
         return Ok(new { id = connection.Id });
     }
 
@@ -132,10 +182,111 @@ public class WebDavApiController : ControllerBase
     /// Only administrators may delete WebDAV connections.
     /// </summary>
     [HttpDelete("connections/{id}")]
-    public IActionResult DeleteConnection(Guid id)
+    public async Task<IActionResult> DeleteConnection(Guid id)
     {
+        if (GetUserId() == null) return Unauthorized();
+        if (!IsAdmin(HttpContext)) return Forbid();
         var ok = _connectionManager.RemoveConnection(id);
-        return ok ? Ok() : NotFound(new { error = "Connection not found." });
+        if (!ok)
+        {
+            return NotFound(new { error = "Connection not found." });
+        }
+
+        await _strmLibrary.RemoveLibrariesAsync(id).ConfigureAwait(false);
+        _strmLibrary.RemoveGeneratedFiles(id);
+        return Ok();
+    }
+
+    /// <summary>
+    /// Gets the .strm/library status for one connection.
+    /// </summary>
+    [HttpGet("connections/{id}/library")]
+    public IActionResult GetLibraryStatus(Guid id)
+    {
+        if (GetUserId() == null) return Unauthorized();
+        if (!IsAdmin(HttpContext)) return Forbid();
+        if (_connectionManager.GetConnection(id) == null)
+        {
+            return NotFound(new { error = "Connection not found." });
+        }
+
+        var status = _strmLibrary.GetStatus(id);
+        var job = _strmLibrary.GetJob(id);
+        return Ok(new
+        {
+            status.FolderPath,
+            status.FolderExists,
+            status.ShortcutCount,
+            status.Libraries,
+            streamBaseUrl = _plugin.Configuration.StreamBaseUrl,
+            job
+        });
+    }
+
+    /// <summary>
+    /// Starts a background job that generates .strm shortcuts for a connection
+    /// and adds them to a Jellyfin library.
+    /// </summary>
+    [HttpPost("connections/{id}/library")]
+    public IActionResult BuildLibrary(Guid id, [FromBody] LibraryRequestDto? dto)
+    {
+        if (GetUserId() == null) return Unauthorized();
+        if (!IsAdmin(HttpContext)) return Forbid();
+
+        var connection = _connectionManager.GetConnection(id);
+        if (connection == null)
+        {
+            return NotFound(new { error = "Connection not found." });
+        }
+
+        var baseUrl = ResolveBaseUrl(dto?.BaseUrl);
+        if (baseUrl == null)
+        {
+            return BadRequest(new { error = "A valid public Jellyfin URL is required (for example https://jellyfin.example.com)." });
+        }
+
+        var started = _strmLibrary.StartJob(connection, baseUrl, dto?.CreateLibrary ?? true);
+        return Accepted(new
+        {
+            started,
+            baseUrl,
+            job = _strmLibrary.GetJob(id)
+        });
+    }
+
+    /// <summary>
+    /// Removes the generated shortcuts and the Jellyfin library that points at them.
+    /// </summary>
+    [HttpDelete("connections/{id}/library")]
+    public async Task<IActionResult> DeleteLibrary(Guid id)
+    {
+        if (GetUserId() == null) return Unauthorized();
+        if (!IsAdmin(HttpContext)) return Forbid();
+        await _strmLibrary.RemoveLibrariesAsync(id).ConfigureAwait(false);
+        _strmLibrary.RemoveGeneratedFiles(id);
+        return Ok();
+    }
+
+    private string? ResolveBaseUrl(string? requested)
+    {
+        var candidate = requested;
+        if (string.IsNullOrWhiteSpace(candidate))
+        {
+            candidate = _plugin.Configuration.StreamBaseUrl;
+        }
+
+        if (string.IsNullOrWhiteSpace(candidate))
+        {
+            candidate = $"{Request.Scheme}://{Request.Host}";
+        }
+
+        if (!Uri.TryCreate(candidate, UriKind.Absolute, out var uri) ||
+            (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps))
+        {
+            return null;
+        }
+
+        return uri.GetLeftPart(UriPartial.Authority);
     }
 
     /// <summary>
@@ -144,6 +295,8 @@ public class WebDavApiController : ControllerBase
     [HttpPost("connections/{id}/enable")]
     public IActionResult EnableConnection(Guid id, [FromQuery] bool enabled)
     {
+        if (GetUserId() == null) return Unauthorized();
+        if (!IsAdmin(HttpContext)) return Forbid();
         var ok = _connectionManager.SetEnabled(id, enabled);
         return ok ? Ok() : NotFound(new { error = "Connection not found." });
     }
@@ -188,7 +341,8 @@ public class WebDavApiController : ControllerBase
             _plugin.Configuration.CacheExpirationMinutes,
             _plugin.Configuration.MaxTempCacheSizeMB,
             _plugin.Configuration.BackgroundSyncEnabled,
-            _plugin.Configuration.BackgroundSyncIntervalMinutes
+            _plugin.Configuration.BackgroundSyncIntervalMinutes,
+            streamBaseUrl = _plugin.Configuration.StreamBaseUrl
         });
     }
 
@@ -198,10 +352,30 @@ public class WebDavApiController : ControllerBase
     [HttpPost("settings")]
     public IActionResult SaveSettings([FromBody] SettingsDto dto)
     {
+        if (GetUserId() == null) return Unauthorized();
+        if (!IsAdmin(HttpContext)) return Forbid();
         _plugin.Configuration.CacheExpirationMinutes = dto.CacheExpirationMinutes ?? 60;
         _plugin.Configuration.MaxTempCacheSizeMB = dto.MaxTempCacheSizeMB ?? 1024;
         _plugin.Configuration.BackgroundSyncEnabled = dto.BackgroundSyncEnabled ?? true;
         _plugin.Configuration.BackgroundSyncIntervalMinutes = dto.BackgroundSyncIntervalMinutes ?? 120;
+        if (dto.StreamBaseUrl != null)
+        {
+            var trimmed = dto.StreamBaseUrl.Trim();
+            if (trimmed.Length == 0)
+            {
+                _plugin.Configuration.StreamBaseUrl = null;
+            }
+            else if (Uri.TryCreate(trimmed, UriKind.Absolute, out var uri) &&
+                     (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps))
+            {
+                _plugin.Configuration.StreamBaseUrl = uri.GetLeftPart(UriPartial.Authority);
+            }
+            else
+            {
+                return BadRequest(new { error = "Public server URL must be an absolute http(s) URL." });
+            }
+        }
+
         _plugin.SaveConfiguration();
         return Ok();
     }
@@ -224,6 +398,8 @@ public class WebDavApiController : ControllerBase
     [HttpPost("scan/{id}")]
     public async Task<IActionResult> ScanConnection(Guid id)
     {
+        if (GetUserId() == null) return Unauthorized();
+        if (!IsAdmin(HttpContext)) return Forbid();
         var connection = _connectionManager.GetConnection(id);
         if (connection == null)
         {
@@ -265,4 +441,21 @@ public class SettingsDto
     public int? MaxTempCacheSizeMB { get; set; }
     public bool? BackgroundSyncEnabled { get; set; }
     public int? BackgroundSyncIntervalMinutes { get; set; }
+    public string? StreamBaseUrl { get; set; }
+}
+
+/// <summary>
+/// Request body for building a Jellyfin library from a WebDAV connection.
+/// </summary>
+public class LibraryRequestDto
+{
+    /// <summary>
+    /// Gets or sets the public Jellyfin base URL embedded in generated links.
+    /// </summary>
+    public string? BaseUrl { get; set; }
+
+    /// <summary>
+    /// Gets or sets a value indicating whether a Jellyfin library should be created.
+    /// </summary>
+    public bool? CreateLibrary { get; set; }
 }

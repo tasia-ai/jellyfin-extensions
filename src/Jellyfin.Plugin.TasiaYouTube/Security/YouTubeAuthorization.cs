@@ -74,6 +74,7 @@ public class YouTubeAuthorization : IYouTubeAuthorization
 
         return context.User.Claims.FirstOrDefault(c =>
             c.Type == ClaimTypes.NameIdentifier ||
+            c.Type == "Jellyfin-UserId" ||
             c.Type == "sub" ||
             c.Type == "uid")?.Value;
     }

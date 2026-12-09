@@ -45,6 +45,8 @@ public class YouTubeApiController : ControllerBase
     [HttpPost("test")]
     public async Task<IActionResult> TestConnection()
     {
+        if (GetUserId() == null) return Unauthorized();
+        if (!_authorization.CanAdminister(HttpContext, out _)) return Forbid();
         var result = await _youTubeService.TestConnectionAsync(HttpContext.RequestAborted);
         return Ok(new { result.Success, result.Status, result.ErrorMessage, result.Message });
     }
@@ -328,6 +330,8 @@ public class YouTubeApiController : ControllerBase
     [HttpPost("settings")]
     public IActionResult SaveSettings([FromBody] SettingsDto dto)
     {
+        if (GetUserId() == null) return Unauthorized();
+        if (!_authorization.CanAdminister(HttpContext, out _)) return Forbid();
         _plugin.Configuration.MetadataCacheExpirationMinutes = dto.CacheExpirationMinutes ?? 1440;
         _plugin.Configuration.SearchRateLimitPerMinute = dto.SearchRateLimitPerMinute ?? 30;
         _plugin.Configuration.UserHistoryEnabledByDefault = dto.UserHistoryEnabledByDefault ?? true;
@@ -343,6 +347,8 @@ public class YouTubeApiController : ControllerBase
     [HttpPost("apiconfig")]
     public IActionResult SaveApiConfig([FromBody] ApiConfigDto dto)
     {
+        if (GetUserId() == null) return Unauthorized();
+        if (!_authorization.CanAdminister(HttpContext, out _)) return Forbid();
         var protector = CredentialProtector.Current;
 
         // Preserve existing credentials when fields are left unchanged (null or empty).
@@ -360,9 +366,6 @@ public class YouTubeApiController : ControllerBase
         }
 
         _plugin.SaveConfiguration();
-
-        // Update the service's cached API key
-        _youTubeService.ApiKey = _plugin.Configuration.ApiKey;
 
         return Ok();
     }

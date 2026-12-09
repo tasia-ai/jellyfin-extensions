@@ -149,4 +149,16 @@ public class PluginConfiguration : BasePluginConfiguration
     /// Gets or sets the background sync interval in minutes.
     /// </summary>
     public int BackgroundSyncIntervalMinutes { get; set; } = 120;
+
+    /// <summary>
+    /// Gets or sets the public Jellyfin base URL embedded in generated .strm shortcuts
+    /// (for example https://jellyfin.example.com). When empty the request URL is used.
+    /// </summary>
+    public string? StreamBaseUrl { get; set; }
+
+    /// <summary>
+    /// Gets or sets the token embedded in generated .strm playback links.
+    /// Generated automatically; treat it as a secret.
+    /// </summary>
+    public string? StreamToken { get; set; }
 }

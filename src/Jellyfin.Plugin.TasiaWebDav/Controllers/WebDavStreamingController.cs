@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Jellyfin.Plugin.TasiaWebDav.Security;
 using Jellyfin.Plugin.TasiaWebDav.Services;
@@ -20,15 +21,18 @@ public class WebDavStreamingController : ControllerBase
 {
     private readonly ConnectionManager _connectionManager;
     private readonly LibraryScanner _libraryScanner;
+    private readonly StrmLibraryService _strmLibrary;
     private readonly IWebDavAuthorization _authorization;
 
     public WebDavStreamingController(
         ConnectionManager connectionManager,
         LibraryScanner libraryScanner,
+        StrmLibraryService strmLibrary,
         IWebDavAuthorization authorization)
     {
         _connectionManager = connectionManager;
         _libraryScanner = libraryScanner;
+        _strmLibrary = strmLibrary;
         _authorization = authorization;
     }
 
@@ -40,15 +44,17 @@ public class WebDavStreamingController : ControllerBase
     /// <param name="filePath">The URL-encoded relative file path.</param>
     /// <param name="mediaItemId">The Jellyfin library item ID for permission validation.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
+    [AllowAnonymous]
     [HttpGet("stream/{connectionId}/{*filePath}")]
     public async Task<IActionResult> Stream(
         Guid connectionId,
         string filePath,
-        [FromQuery] string mediaItemId,
+        [FromQuery] string? mediaItemId,
         CancellationToken cancellationToken)
     {
-        // Authorize the request against Jellyfin's user/library permission model.
-        if (!_authorization.CanAccessStream(HttpContext, connectionId, mediaItemId, out var userId, out var error))
+        // Authorize the request against Jellyfin's user/library permission model,
+        // or against the plugin's generated .strm stream token.
+        if (!IsAuthorized(connectionId, mediaItemId, out var error))
         {
             return Unauthorized(new { error });
         }
@@ -69,30 +75,33 @@ public class WebDavStreamingController : ControllerBase
 
         try
         {
-            using var client = _connectionManager.GetClient(connection);
+            var client = _connectionManager.GetClient(connection);
             var range = Request.Headers.Range.ToString();
-            var (stream, contentLength, supportsRange) = await client.GetRangeStreamAsync(
+            var (stream, contentLength, supportsRange, contentRange, statusCode) = await client.GetRangeStreamAsync(
                 relativePath, range, cancellationToken).ConfigureAwait(false);
 
-            // Build the response.
-            var result = new FileStreamResult(stream, "application/octet-stream")
+            // Pass the upstream range response through unchanged so media players and
+            // ffprobe (used by the Jellyfin library scanner) get correct seeking.
+            Response.StatusCode = statusCode;
+            Response.ContentType = GetContentType(relativePath);
+            Response.Headers.CacheControl = "no-store";
+            Response.Headers.Append("X-Content-Type-Options", "nosniff");
+            if (supportsRange)
             {
-                EnableRangeProcessing = supportsRange,
-                FileDownloadName = System.IO.Path.GetFileName(relativePath)
-            };
-
-            if (contentLength.HasValue)
-            {
-                result.EnableRangeProcessing = true;
-                Response.Headers.ContentLength = contentLength.Value;
                 Response.Headers.AcceptRanges = "bytes";
             }
 
-            // Do not cache streaming responses.
-            Response.Headers.CacheControl = "no-store";
-            Response.Headers.Append("X-Content-Type-Options", "nosniff");
+            if (contentLength.HasValue)
+            {
+                Response.ContentLength = contentLength.Value;
+            }
 
-            return result;
+            if (!string.IsNullOrEmpty(contentRange))
+            {
+                Response.Headers.ContentRange = contentRange;
+            }
+
+            return new FileStreamResult(stream, GetContentType(relativePath));
         }
         catch (Exception ex)
         {
@@ -108,14 +117,15 @@ public class WebDavStreamingController : ControllerBase
     /// <param name="filePath">The URL-encoded relative file path.</param>
     /// <param name="mediaItemId">The Jellyfin library item ID for permission validation.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
+    [AllowAnonymous]
     [HttpGet("probe/{connectionId}/{*filePath}")]
     public async Task<IActionResult> Probe(
         Guid connectionId,
         string filePath,
-        [FromQuery] string mediaItemId,
+        [FromQuery] string? mediaItemId,
         CancellationToken cancellationToken)
     {
-        if (!_authorization.CanAccessStream(HttpContext, connectionId, mediaItemId, out _, out var error))
+        if (!IsAuthorized(connectionId, mediaItemId, out var error))
         {
             return Unauthorized(new { error });
         }
@@ -134,7 +144,7 @@ public class WebDavStreamingController : ControllerBase
 
         try
         {
-            using var client = _connectionManager.GetClient(connection);
+            var client = _connectionManager.GetClient(connection);
             var metadata = await client.GetFileMetadataAsync(relativePath, cancellationToken).ConfigureAwait(false);
 
             return Ok(new
@@ -149,6 +159,47 @@ public class WebDavStreamingController : ControllerBase
         {
             return StatusCode(StatusCodes.Status502BadGateway, new { error = Sanitize(ex) });
         }
+    }
+
+    private bool IsAuthorized(Guid connectionId, string? mediaItemId, out string? error)
+    {
+        // Generated .strm shortcuts carry a long-lived plugin token, because media
+        // players fetch remote URLs without Jellyfin credentials.
+        var streamToken = Request.Query["streamToken"].ToString();
+        if (_strmLibrary.IsValidStreamToken(streamToken))
+        {
+            error = null;
+            return true;
+        }
+
+        return _authorization.CanAccessStream(HttpContext, connectionId, mediaItemId ?? string.Empty, out _, out error);
+    }
+
+    private static string GetContentType(string path)
+    {
+        return System.IO.Path.GetExtension(path).ToLowerInvariant() switch
+        {
+            ".mp4" or ".m4v" => "video/mp4",
+            ".mkv" => "video/x-matroska",
+            ".webm" => "video/webm",
+            ".avi" => "video/x-msvideo",
+            ".mov" => "video/quicktime",
+            ".wmv" => "video/x-ms-wmv",
+            ".ts" or ".m2ts" => "video/mp2t",
+            ".mpg" or ".mpeg" => "video/mpeg",
+            ".flv" => "video/x-flv",
+            ".ogv" => "video/ogg",
+            ".mp3" => "audio/mpeg",
+            ".m4a" or ".aac" => "audio/mp4",
+            ".flac" => "audio/flac",
+            ".ogg" or ".opus" => "audio/ogg",
+            ".wav" => "audio/wav",
+            ".wma" => "audio/x-ms-wma",
+            ".srt" => "application/x-subrip",
+            ".vtt" => "text/vtt",
+            ".ass" or ".ssa" => "text/x-ssa",
+            _ => "application/octet-stream"
+        };
     }
 
     private static string Sanitize(Exception ex)
