@@ -22,6 +22,7 @@ namespace Jellyfin.Plugin.TasiaWebDav.WebDav;
 public class WebDavClient : IDisposable
 {
     private readonly HttpClient _httpClient;
+    private readonly HttpClient _streamingClient;
     private readonly WebDavConnection _connection;
     private readonly bool _disposeHttpClient;
 
@@ -42,20 +43,28 @@ public class WebDavClient : IDisposable
         }
         else
         {
-            var handler = new HttpClientHandler
-            {
-                AllowAutoRedirect = true,
-                UseCookies = false,
-                ServerCertificateCustomValidationCallback = ValidateServerCertificate
-            };
-            _httpClient = new HttpClient(handler)
-            {
-                Timeout = TimeSpan.FromSeconds(connection.ConnectionTimeoutSeconds)
-            };
+            _httpClient = CreateHttpClient(TimeSpan.FromSeconds(connection.ConnectionTimeoutSeconds));
             _disposeHttpClient = true;
         }
 
-        SetDefaultHeaders();
+        // Streaming gets its own client without a timeout: media bodies can be
+        // gigabytes and must stream, not buffer (the shared client's timeout
+        // would abort open-ended/full-body reads such as ffprobe's first request).
+        _streamingClient = CreateHttpClient(Timeout.InfiniteTimeSpan);
+
+        SetDefaultHeaders(_httpClient);
+        SetDefaultHeaders(_streamingClient);
+    }
+
+    private static HttpClient CreateHttpClient(TimeSpan timeout)
+    {
+        var handler = new HttpClientHandler
+        {
+            AllowAutoRedirect = true,
+            UseCookies = false,
+            ServerCertificateCustomValidationCallback = ValidateServerCertificate
+        };
+        return new HttpClient(handler) { Timeout = timeout };
     }
 
     /// <summary>
@@ -63,12 +72,12 @@ public class WebDavClient : IDisposable
     /// </summary>
     public WebDavConnection Connection => _connection;
 
-    private void SetDefaultHeaders()
+    private void SetDefaultHeaders(HttpClient client)
     {
-        _httpClient.DefaultRequestHeaders.Clear();
-        _httpClient.DefaultRequestHeaders.Add("Accept", "*/*");
-        _httpClient.DefaultRequestHeaders.Add("Depth", "1");
-        _httpClient.DefaultRequestHeaders.Add("User-Agent", "Tasia-WebDAV/1.0 (Jellyfin Plugin)");
+        client.DefaultRequestHeaders.Clear();
+        client.DefaultRequestHeaders.Add("Accept", "*/*");
+        client.DefaultRequestHeaders.Add("Depth", "1");
+        client.DefaultRequestHeaders.Add("User-Agent", "Tasia-WebDAV/1.0 (Jellyfin Plugin)");
 
         if (!string.IsNullOrEmpty(_connection.CustomHeadersJson))
         {
@@ -79,7 +88,7 @@ public class WebDavClient : IDisposable
                 {
                     foreach (var header in headers)
                     {
-                        _httpClient.DefaultRequestHeaders.TryAddWithoutValidation(header.Key, header.Value);
+                        client.DefaultRequestHeaders.TryAddWithoutValidation(header.Key, header.Value);
                     }
                 }
             }
@@ -94,7 +103,7 @@ public class WebDavClient : IDisposable
             var token = CredentialProtector.Current.Decrypt(_connection.EncryptedBearerToken);
             if (!string.IsNullOrEmpty(token))
             {
-                _httpClient.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
+                client.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
             }
         }
     }
@@ -226,18 +235,16 @@ public class WebDavClient : IDisposable
 
         if (!string.IsNullOrEmpty(range))
         {
-            request.Headers.Range = new System.Net.Http.Headers.RangeHeaderValue();
-            // Parse simple "bytes=start-end" or "bytes=start-"
-            var m = Regex.Match(range, @"bytes=(\d+)-(\d*)");
-            if (m.Success)
-            {
-                long start = long.Parse(m.Groups[1].Value);
-                long? end = m.Groups[2].Length > 0 ? long.Parse(m.Groups[2].Value) : null;
-                request.Headers.Range = new System.Net.Http.Headers.RangeHeaderValue(start, end);
-            }
+            // Pass the client's Range through unchanged (prefix, open-ended and
+            // suffix ranges). Parsing/rebuilding it here broke ffprobe seeking:
+            // suffix ranges (bytes=-65536, used to read the moov atom at the end
+            // of MP4 files) did not match the parser and produced an empty
+            // "Range: bytes=" header, which the server answers with HTTP 416.
+            request.Headers.TryAddWithoutValidation("Range", range.Trim());
         }
 
-        var response = await SendWithAuthAndRetryAsync(request, cancellationToken).ConfigureAwait(false);
+        var response = await SendWithAuthAndRetryAsync(
+            request, cancellationToken, _streamingClient, HttpCompletionOption.ResponseHeadersRead).ConfigureAwait(false);
         if (!response.IsSuccessStatusCode)
         {
             var status = $"WebDAV server returned {(int)response.StatusCode} {response.ReasonPhrase} for the requested media file.";
@@ -250,11 +257,62 @@ public class WebDavClient : IDisposable
 
         var stream = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
         return (
-            stream,
+            new ResponseOwnedStream(stream, response),
             response.Content.Headers.ContentLength,
             supportsRange,
             response.Content.Headers.ContentRange?.ToString(),
             (int)response.StatusCode);
+    }
+
+    /// <summary>
+    /// Stream wrapper that disposes the owning <see cref="HttpResponseMessage"/>
+    /// together with the body stream (required for ResponseHeadersRead streaming).
+    /// </summary>
+    private sealed class ResponseOwnedStream : Stream
+    {
+        private readonly Stream _inner;
+        private readonly HttpResponseMessage _response;
+
+        public ResponseOwnedStream(Stream inner, HttpResponseMessage response)
+        {
+            _inner = inner;
+            _response = response;
+        }
+
+        public override bool CanRead => _inner.CanRead;
+        public override bool CanSeek => _inner.CanSeek;
+        public override bool CanWrite => _inner.CanWrite;
+        public override long Length => _inner.Length;
+        public override long Position { get => _inner.Position; set => _inner.Position = value; }
+
+        public override void Flush() => _inner.Flush();
+        public override int Read(byte[] buffer, int offset, int count) => _inner.Read(buffer, offset, count);
+        public override int Read(Span<byte> buffer) => _inner.Read(buffer);
+        public override Task<int> ReadAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken)
+            => _inner.ReadAsync(buffer, offset, count, cancellationToken);
+        public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+            => _inner.ReadAsync(buffer, cancellationToken);
+        public override long Seek(long offset, SeekOrigin origin) => _inner.Seek(offset, origin);
+        public override void SetLength(long value) => _inner.SetLength(value);
+        public override void Write(byte[] buffer, int offset, int count) => _inner.Write(buffer, offset, count);
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing)
+            {
+                _inner.Dispose();
+                _response.Dispose();
+            }
+
+            base.Dispose(disposing);
+        }
+
+        public override async ValueTask DisposeAsync()
+        {
+            await _inner.DisposeAsync().ConfigureAwait(false);
+            _response.Dispose();
+            await base.DisposeAsync().ConfigureAwait(false);
+        }
     }
 
     /// <summary>
@@ -269,8 +327,10 @@ public class WebDavClient : IDisposable
     }
 
     private async Task<HttpResponseMessage> SendWithAuthAndRetryAsync(
-        HttpRequestMessage request, CancellationToken cancellationToken)
+        HttpRequestMessage request, CancellationToken cancellationToken,
+        HttpClient? client = null, HttpCompletionOption completion = HttpCompletionOption.ResponseContentRead)
     {
+        var httpClient = client ?? _httpClient;
         var method = request.Method;
         var uri = request.RequestUri ?? throw new InvalidOperationException("WebDAV request URI is missing.");
 
@@ -332,7 +392,7 @@ public class WebDavClient : IDisposable
             HttpResponseMessage response;
             try
             {
-                response = await _httpClient.SendAsync(message, cancellationToken).ConfigureAwait(false);
+                response = await httpClient.SendAsync(message, completion, cancellationToken).ConfigureAwait(false);
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
@@ -359,7 +419,7 @@ public class WebDavClient : IDisposable
                 }
 
                 using var digestRequest = CreateMessage();
-                ApplyDigestAuthentication(digestRequest, challenge, _httpClient.DefaultRequestHeaders);
+                ApplyDigestAuthentication(digestRequest, challenge, httpClient.DefaultRequestHeaders);
                 digestAuthorization = digestRequest.Headers.Authorization?.ToString();
                 digestHandled = true;
                 i--; // The extra replay does not consume a retry.
@@ -609,5 +669,7 @@ public class WebDavClient : IDisposable
         {
             _httpClient.Dispose();
         }
+
+        _streamingClient.Dispose();
     }
 }

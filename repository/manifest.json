@@ -55,6 +55,14 @@
         "targetAbi": "12.4.0.0",
         "timestamp": "2026-12-09T16:40:00Z",
         "version": "1.0.6"
+      },
+      {
+        "changelog": "## [1.0.8] - 2026-12-11\n\n### Fixes\n- Playback broken for MP4 files whose moov atom is at the end: suffix Range requests (bytes=-65536, used by ffprobe/players to seek the tail) were rebuilt into an empty 'Range: bytes=' header, the WebDAV server answered 416 and probing/playback failed with 5XX. Ranges are now passed through unchanged\n- Streaming no longer buffers whole files: media requests stream with ResponseHeadersRead on a dedicated client without the 30s API timeout, so open-ended reads (ffprobe's first request, transcoding) no longer die after 30 seconds\n- Streaming endpoint now answers HEAD requests (size/range discovery) instead of 405\n",
+        "checksum": "ffed1c3d1f1172d2bf436e86cb76f4f1",
+        "sourceUrl": "https://github.com/tasia-ai/jellyfin-extensions/raw/main/repository/Tasia.WebDav.1.0.8.zip",
+        "targetAbi": "12.4.0.0",
+        "timestamp": "2026-12-11T09:30:00Z",
+        "version": "1.0.8"
       }
     ]
   },

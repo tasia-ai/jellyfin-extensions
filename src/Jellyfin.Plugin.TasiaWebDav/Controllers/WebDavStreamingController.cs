@@ -46,6 +46,7 @@ public class WebDavStreamingController : ControllerBase
     /// <param name="cancellationToken">Cancellation token.</param>
     [AllowAnonymous]
     [HttpGet("stream/{connectionId}/{*filePath}")]
+    [HttpHead("stream/{connectionId}/{*filePath}")]
     public async Task<IActionResult> Stream(
         Guid connectionId,
         string filePath,
@@ -76,6 +77,22 @@ public class WebDavStreamingController : ControllerBase
         try
         {
             var client = _connectionManager.GetClient(connection);
+
+            // HEAD (used by players/probers to learn size and range support):
+            // answer from upstream metadata without opening a media stream.
+            if (string.Equals(HttpContext.Request.Method, HttpMethod.Head.Method, StringComparison.OrdinalIgnoreCase))
+            {
+                var metadata = await client.GetFileMetadataAsync(relativePath, cancellationToken).ConfigureAwait(false);
+                Response.ContentType = GetContentType(relativePath);
+                Response.Headers.AcceptRanges = "bytes";
+                if (metadata.ContentLength.HasValue)
+                {
+                    Response.ContentLength = metadata.ContentLength.Value;
+                }
+
+                return new EmptyResult();
+            }
+
             var range = Request.Headers.Range.ToString();
             var (stream, contentLength, supportsRange, contentRange, statusCode) = await client.GetRangeStreamAsync(
                 relativePath, range, cancellationToken).ConfigureAwait(false);
