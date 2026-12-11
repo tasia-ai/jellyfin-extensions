@@ -256,12 +256,141 @@ public class WebDavClient : IDisposable
                              response.StatusCode == System.Net.HttpStatusCode.PartialContent;
 
         var stream = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
+
+        // Some servers (observed with gd) ignore the end of a bounded range for
+        // large offsets and stream to EOF. Players validate Content-Range and
+        // fail seeking on the mismatch, so enforce the requested slice here:
+        // wrap the stream with a byte limit and report the requested length.
+        // The upstream length may only be present in Content-Range (chunked
+        // responses carry no Content-Length), so derive it from there too.
+        long? contentLength = response.Content.Headers.ContentLength;
+        string? contentRange = response.Content.Headers.ContentRange?.ToString();
+        long? effectiveLength = contentLength ?? ParseRangeLength(contentRange);
+        long? streamLimit = null;
+        if (TryParseRange(range, out var reqStart, out var reqEnd)
+            && reqStart.HasValue && reqEnd.HasValue && reqEnd.Value >= reqStart.Value)
+        {
+            var requestedCount = reqEnd.Value - reqStart.Value + 1;
+            if (requestedCount > 0 && effectiveLength.HasValue && effectiveLength.Value > requestedCount)
+            {
+                streamLimit = requestedCount;
+                contentLength = requestedCount;
+                var total = ParseRangeTotal(contentRange);
+                contentRange = total.HasValue ? $"bytes {reqStart.Value}-{reqEnd.Value}/{total.Value}" : null;
+            }
+        }
+
+        if (!contentLength.HasValue)
+        {
+            contentLength = effectiveLength;
+        }
+
         return (
-            new ResponseOwnedStream(stream, response),
-            response.Content.Headers.ContentLength,
+            new ResponseOwnedStream(stream, response, streamLimit),
+            contentLength,
             supportsRange,
-            response.Content.Headers.ContentRange?.ToString(),
+            contentRange,
             (int)response.StatusCode);
+    }
+
+    /// <summary>
+    /// Parses a single-range Range header value ("bytes=start-end", "bytes=start-"
+    /// or a suffix range). Multi-range values return <see langword="false"/>.
+    /// </summary>
+    public static bool TryParseRange(string? range, out long? start, out long? end)
+    {
+        start = null;
+        end = null;
+        if (string.IsNullOrWhiteSpace(range))
+        {
+            return false;
+        }
+
+        var trimmed = range.Trim();
+        if (!trimmed.StartsWith("bytes=", StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        var spec = trimmed["bytes=".Length..].Trim();
+        if (spec.Contains(','))
+        {
+            return false;
+        }
+
+        var dash = spec.IndexOf('-');
+        if (dash < 0)
+        {
+            return false;
+        }
+
+        var left = spec[..dash].Trim();
+        var right = spec[(dash + 1)..].Trim();
+        if (left.Length == 0)
+        {
+            return false; // Suffix range: passed through unchanged.
+        }
+
+        if (!long.TryParse(left, out var parsedStart))
+        {
+            return false;
+        }
+
+        start = parsedStart;
+        if (right.Length == 0)
+        {
+            return true; // Open-ended.
+        }
+
+        if (!long.TryParse(right, out var parsedEnd))
+        {
+            return false;
+        }
+
+        end = parsedEnd;
+        return true;
+    }
+
+    private static long? ParseRangeTotal(string? contentRange)
+    {
+        if (string.IsNullOrEmpty(contentRange))
+        {
+            return null;
+        }
+
+        var slash = contentRange.LastIndexOf('/');
+        if (slash < 0 || slash == contentRange.Length - 1)
+        {
+            return null;
+        }
+
+        return long.TryParse(contentRange[(slash + 1)..].Trim(), out var total) ? total : null;
+    }
+
+    private static long? ParseRangeLength(string? contentRange)
+    {
+        // "bytes <start>-<end>/<total>" -> <end>-<start>+1
+        if (string.IsNullOrEmpty(contentRange))
+        {
+            return null;
+        }
+
+        var space = contentRange.IndexOf(' ');
+        var dash = contentRange.IndexOf('-', space + 1);
+        var slash = contentRange.IndexOf('/', dash + 1);
+        if (space < 0 || dash <= space || slash <= dash)
+        {
+            return null;
+        }
+
+        if (long.TryParse(contentRange.AsSpan(space + 1, dash - space - 1).Trim(), out var start)
+            && long.TryParse(contentRange.AsSpan(dash + 1, slash - dash - 1).Trim(), out var end)
+            && end >= start)
+        {
+            return end - start + 1;
+        }
+
+        return null;
     }
 
     /// <summary>
@@ -272,26 +401,76 @@ public class WebDavClient : IDisposable
     {
         private readonly Stream _inner;
         private readonly HttpResponseMessage _response;
+        private readonly long? _limitLength;
+        private long? _remaining;
 
-        public ResponseOwnedStream(Stream inner, HttpResponseMessage response)
+        public ResponseOwnedStream(Stream inner, HttpResponseMessage response, long? limit = null)
         {
             _inner = inner;
             _response = response;
+            _remaining = limit;
+            _limitLength = limit;
         }
 
         public override bool CanRead => _inner.CanRead;
         public override bool CanSeek => _inner.CanSeek;
         public override bool CanWrite => _inner.CanWrite;
-        public override long Length => _inner.Length;
+        public override long Length => _limitLength ?? _inner.Length;
         public override long Position { get => _inner.Position; set => _inner.Position = value; }
 
+        private int CapCount(int count)
+        {
+            if (_remaining.HasValue)
+            {
+                if (_remaining.Value <= 0)
+                {
+                    return 0;
+                }
+
+                count = (int)Math.Min(count, _remaining.Value);
+            }
+
+            return count;
+        }
+
+        private void Consume(int read)
+        {
+            if (_remaining.HasValue)
+            {
+                _remaining -= read;
+            }
+        }
+
         public override void Flush() => _inner.Flush();
-        public override int Read(byte[] buffer, int offset, int count) => _inner.Read(buffer, offset, count);
-        public override int Read(Span<byte> buffer) => _inner.Read(buffer);
-        public override Task<int> ReadAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken)
-            => _inner.ReadAsync(buffer, offset, count, cancellationToken);
-        public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
-            => _inner.ReadAsync(buffer, cancellationToken);
+        public override int Read(byte[] buffer, int offset, int count)
+        {
+            var read = _inner.Read(buffer, offset, CapCount(count));
+            Consume(read);
+            return read;
+        }
+
+        public override int Read(Span<byte> buffer)
+        {
+            var read = _inner.Read(buffer[..CapCount(buffer.Length)]);
+            Consume(read);
+            return read;
+        }
+
+        public override async Task<int> ReadAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken)
+        {
+            var read = await _inner.ReadAsync(buffer, offset, CapCount(count), cancellationToken).ConfigureAwait(false);
+            Consume(read);
+            return read;
+        }
+
+        public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+        {
+            var capped = CapCount(buffer.Length);
+            var read = await _inner.ReadAsync(buffer[..capped], cancellationToken).ConfigureAwait(false);
+            Consume(read);
+            return read;
+        }
+
         public override long Seek(long offset, SeekOrigin origin) => _inner.Seek(offset, origin);
         public override void SetLength(long value) => _inner.SetLength(value);
         public override void Write(byte[] buffer, int offset, int count) => _inner.Write(buffer, offset, count);

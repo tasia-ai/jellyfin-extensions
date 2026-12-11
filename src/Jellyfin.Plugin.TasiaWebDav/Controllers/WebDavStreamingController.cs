@@ -118,7 +118,9 @@ public class WebDavStreamingController : ControllerBase
                 Response.Headers.ContentRange = contentRange;
             }
 
-            return new FileStreamResult(stream, GetContentType(relativePath));
+            // Ranges are handled upstream (and enforced in the client when needed);
+            // the result executor must not second-guess them.
+            return new FileStreamResult(stream, GetContentType(relativePath)) { EnableRangeProcessing = false };
         }
         catch (Exception ex)
         {

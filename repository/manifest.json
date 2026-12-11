@@ -63,6 +63,22 @@
         "targetAbi": "12.4.0.0",
         "timestamp": "2026-12-11T09:30:00Z",
         "version": "1.0.8"
+      },
+      {
+        "changelog": "## [1.0.9] - 2026-12-11\n\n### Fixes\n- Seeking (fast-forward/scrub) broken on some WebDAV servers: for large offsets the server ignores the end of a bounded Range and streams to EOF, so players reject the response. The plugin now enforces the requested slice locally (byte-limited stream with corrected Content-Length/Content-Range), making seek ranges exact\n",
+        "checksum": "087697243df99fb21555cf56f3401630",
+        "sourceUrl": "https://github.com/tasia-ai/jellyfin-extensions/raw/main/repository/Tasia.WebDav.1.0.9.zip",
+        "targetAbi": "12.4.0.0",
+        "timestamp": "2026-12-11T09:45:00Z",
+        "version": "1.0.9"
+      },
+      {
+        "changelog": "## [1.0.10] - 2026-12-11\n\n### Fixes\n- Seeking still returned the file tail when the upstream server omitted Content-Length (length now derived from Content-Range for the slice limiter) and could be overridden by the result executor; range processing by FileStreamResult is now explicitly disabled because ranges are handled upstream\n",
+        "checksum": "3ef0aec6d6c0fc2989b4ab0cb60e6669",
+        "sourceUrl": "https://github.com/tasia-ai/jellyfin-extensions/raw/main/repository/Tasia.WebDav.1.0.10.zip",
+        "targetAbi": "12.4.0.0",
+        "timestamp": "2026-12-11T10:00:00Z",
+        "version": "1.0.10"
       }
     ]
   },
