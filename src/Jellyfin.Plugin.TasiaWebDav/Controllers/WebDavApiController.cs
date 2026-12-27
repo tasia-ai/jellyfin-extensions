@@ -256,6 +256,7 @@ public class WebDavApiController : ControllerBase
 
         await _strmLibrary.RemoveLibrariesAsync(id).ConfigureAwait(false);
         _strmLibrary.RemoveGeneratedFiles(id);
+        _strmLibrary.ForgetSummary(id);
         return Ok();
     }
 
@@ -299,6 +300,30 @@ public class WebDavApiController : ControllerBase
         public string? Path { get; set; }
         public string? Filter { get; set; }
         public int Offset { get; set; }
+    }
+
+    [HttpGet("connections/{id}/summary")]
+    public IActionResult GetSummary(Guid id)
+    {
+        if (GetUserId() == null) return Unauthorized();
+        if (!IsAdmin(HttpContext)) return Forbid();
+        if (_connectionManager.GetConnection(id) == null) return NotFound();
+        var job = _strmLibrary.GetJob(id);
+        return Ok(new
+        {
+            totals = _strmLibrary.GetSummary(id),
+            job = new { job.Running, job.Phase, job.DirectoriesScanned, job.MediaFound,
+                job.ShortcutsWritten, job.PhotosSkipped, job.ErrorMessage }
+        });
+    }
+
+    [HttpGet("connections/{id}/paths")]
+    public IActionResult GetLibraryPaths(Guid id)
+    {
+        if (GetUserId() == null) return Unauthorized();
+        if (!IsAdmin(HttpContext)) return Forbid();
+        if (_connectionManager.GetConnection(id) == null) return NotFound();
+        return Ok(_strmLibrary.GetLibraryPaths(id));
     }
 
     /// <summary>
@@ -369,6 +394,7 @@ public class WebDavApiController : ControllerBase
         if (!IsAdmin(HttpContext)) return Forbid();
         await _strmLibrary.RemoveLibrariesAsync(id).ConfigureAwait(false);
         _strmLibrary.RemoveGeneratedFiles(id);
+        _strmLibrary.ForgetSummary(id);
         return Ok();
     }
 

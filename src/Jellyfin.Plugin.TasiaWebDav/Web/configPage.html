@@ -3,10 +3,10 @@
 <body>
 <div id="tasiaWebDavConfig" data-role="page" class="page type-interior pluginConfigurationPage">
 <style>
-#tasiaWebDavConfig {--accent:#77e1d3;--dim:#b3c0d0;--line:#364557;--base:#131d29;--raised:#202d3d;color:#eef4fc;background:#0d1520;font:15px/1.5 system-ui,sans-serif;min-height:100vh;color-scheme:dark;container-type:inline-size}
+#tasiaWebDavConfig {--accent:#aab8ff;--dim:#a4afc5;--line:#293349;--base:#131b2b;--raised:#202b40;color:#eef4fc;background:#0c1120;font:15px/1.5 system-ui,sans-serif;min-height:100vh;color-scheme:dark;container-type:inline-size}
 #tasiaWebDavConfig * {box-sizing:border-box;min-width:0}
 #tasiaWebDavConfig [hidden]{display:none!important}
-#tasiaWebDavConfig .tw {max-width:1080px;margin:auto;padding:28px 24px 70px;overflow-wrap:anywhere}
+#tasiaWebDavConfig .tw {max-width:1180px;margin:auto;padding:28px 24px 70px;overflow-wrap:anywhere}
 #tasiaWebDavConfig :is(h1,h2,h3,p){margin:0}
 #tasiaWebDavConfig h1{font-size:25px;letter-spacing:-.7px}
 #tasiaWebDavConfig h2{font-size:20px;letter-spacing:-.35px}
@@ -23,7 +23,7 @@
 #tasiaWebDavConfig button:disabled{opacity:.52;cursor:default}
 #tasiaWebDavConfig button.danger{color:#ffadae;border-color:#824e56;background:transparent}
 #tasiaWebDavConfig :focus-visible{outline:2px solid var(--accent);outline-offset:3px}
-#tasiaWebDavConfig .panel{border:1px solid var(--line);border-radius:16px;background:var(--base);padding:22px;margin-top:18px}
+#tasiaWebDavConfig .panel{border:1px solid var(--line);border-radius:16px;background:var(--base);padding:22px;margin-top:0}
 #tasiaWebDavConfig .top{background:linear-gradient(115deg,#182c38,#151f2d 68%)}
 #tasiaWebDavConfig .stats{display:grid;grid-template-columns:1fr 1fr 1fr 2fr;gap:16px;border-block:1px solid var(--line);margin:18px 0;padding:16px 0}
 #tasiaWebDavConfig .stats b{font-size:18px;font-weight:600}
@@ -33,9 +33,6 @@
 #tasiaWebDavConfig .info{color:#b4ddff;background:#183550}
 #tasiaWebDavConfig .note{padding:12px 14px;border-radius:9px;margin-top:14px}
 #tasiaWebDavConfig .note:empty{display:none}
-#tasiaWebDavConfig .tabs{display:flex;gap:10px;margin-top:18px;border-bottom:1px solid var(--line)}
-#tasiaWebDavConfig .tabs button{background:none;border:0;border-bottom:3px solid transparent;border-radius:0;color:var(--dim);padding:10px 12px}
-#tasiaWebDavConfig .tabs [aria-pressed=true]{color:var(--accent);border-color:var(--accent)}
 #tasiaWebDavConfig .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin:16px 0}
 #tasiaWebDavConfig .wide{grid-column:1/-1}
 #tasiaWebDavConfig label{font-size:14px;font-weight:550;display:block}
@@ -55,41 +52,156 @@
 #tasiaWebDavConfig th:nth-child(2){width:14%}
 #tasiaWebDavConfig tr:hover{background:#1c2a39}
 #tasiaWebDavConfig .gap{margin-top:14px}
-@container(max-width:640px){
- #tasiaWebDavConfig:not([data-panel=files]) #overview > :not(.bar:first-child){display:none}
- #tasiaWebDavConfig .tw{padding:16px 10px 48px}
- #tasiaWebDavConfig .panel{padding:14px;margin-top:12px}
- #tasiaWebDavConfig .stats{grid-template-columns:1fr 1fr;gap:10px}
- #tasiaWebDavConfig .stats b{font-size:15px}
+#tasiaWebDavConfig .tw{padding-top:22px}
+#tasiaWebDavConfig .ic{width:18px;height:18px;flex:none}
+#tasiaWebDavConfig button{display:inline-flex;align-items:center;justify-content:center;gap:8px;border-color:#344058}
+#tasiaWebDavConfig button.primary,#tasiaWebDavConfig .brand{background:#5768e9;color:#fff;border:1px solid #7786fa}
+#tasiaWebDavConfig button.primary:hover{background:#6778fa;color:white}
+#tasiaWebDavConfig .brand{display:grid;place-items:center;width:39px;height:39px;border-radius:12px;background:linear-gradient(145deg,#739bfc,#5444d6)}
+#tasiaWebDavConfig .brand svg{width:26px;height:26px}
+#tasiaWebDavConfig header{border-bottom:1px solid var(--line);padding-bottom:20px}
+#tasiaWebDavConfig header h1{font-size:22px;font-weight:700;letter-spacing:-.7px}
+#tasiaWebDavConfig h1 span{font-weight:450;color:#c7cfee}
+#tasiaWebDavConfig .version{color:#a7b3cd;font:12px ui-monospace,monospace;border:1px solid #364057;padding:3px 7px;border-radius:6px}
+#tasiaWebDavConfig .workspace{display:grid;grid-template-columns:224px minmax(0,1fr);gap:30px;margin-top:26px}
+#tasiaWebDavConfig aside{padding-right:21px;border-right:1px solid var(--line)}
+#tasiaWebDavConfig .eyebrow{font-size:11px;letter-spacing:1.55px;font-weight:680;color:#a6b3cf;text-transform:uppercase}
+#tasiaWebDavConfig #picker{background-color:#182135;border-color:#34425d;font-weight:600;margin:9px 0 23px}
+#tasiaWebDavConfig .tabs{display:grid;gap:6px}
+#tasiaWebDavConfig .tabs button{border:1px solid transparent;justify-content:start;background:none;color:#b1bdd4;width:100%;padding:12px;gap:12px}
+#tasiaWebDavConfig .tabs button:hover{background:#1b243a}
+#tasiaWebDavConfig .tabs button[aria-pressed=true]{color:#c6d0ff;background:#232f57;border-color:#32437b}
+#tasiaWebDavConfig .tabs button[aria-pressed=true] svg{color:#90a4ff}
+#tasiaWebDavConfig .hero{isolation:isolate;position:relative;overflow:hidden;padding:28px;border:1px solid #394674;border-radius:17px;background:radial-gradient(ellipse at 87% 45%,#34488c88,transparent 58%),linear-gradient(115deg,#182339,#192442 56%,#1d2246)}
+#tasiaWebDavConfig .art{position:absolute;height:106%;width:43%;top:-3%;right:0;z-index:-1;mask-image:linear-gradient(90deg,transparent,#000 22%)}
+#tasiaWebDavConfig .heroText{width:63%}
+#tasiaWebDavConfig #serverName{font-weight:680;font-size:clamp(23px,3cqw,35px);letter-spacing:-1px;margin:12px 0 3px;line-height:1.2}
+#tasiaWebDavConfig #url{color:#b7c5e1;font:13px/1.6 ui-monospace,monospace}
+#tasiaWebDavConfig .actions{margin-top:22px}
+#tasiaWebDavConfig .tag{font-size:12px;display:inline-flex;gap:7px;align-items:center}
+#tasiaWebDavConfig .tag::before{content:'';border-radius:50%;background:currentColor;width:6px;height:6px}
+#tasiaWebDavConfig .sectionTitle{margin:21px 0 11px}
+#tasiaWebDavConfig h3{margin:0;font-size:18px;letter-spacing:-.4px}
+#tasiaWebDavConfig #status,#tasiaWebDavConfig #openFiles{background:transparent;color:#aabaff;border:none;padding:6px 0;min-height:34px}
+#tasiaWebDavConfig #openFiles{margin-top:13px}
+#tasiaWebDavConfig .stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;border:0;padding:0;margin:0 0 15px}
+#tasiaWebDavConfig .stats>div{background:var(--base);border:1px solid var(--line);border-radius:14px;padding:18px;display:grid;column-gap:13px;grid-template-columns:auto 1fr;align-items:center}
+#tasiaWebDavConfig .tile{display:grid;place-items:center;background:#24335b;color:#90b3ff;border-radius:12px;width:42px;height:42px;grid-row:span 2}
+#tasiaWebDavConfig .tile svg{width:21px;height:21px}
+#tasiaWebDavConfig .stats>div:nth-child(2) .tile{color:#c6a6ff;background:#342854}
+#tasiaWebDavConfig .stats>div:last-child .tile{color:#74dfd4;background:#173d46}
+#tasiaWebDavConfig .stats b{font-size:24px;line-height:1.2;font-variant-numeric:tabular-nums;letter-spacing:-.6px}
+#tasiaWebDavConfig .stats small{margin-top:3px}
+#tasiaWebDavConfig .panel{border-radius:14px}
+#tasiaWebDavConfig .activity{padding:0 20px}
+#tasiaWebDavConfig .activity>.bar{padding:15px 0}
+#tasiaWebDavConfig .activity>.bar+.bar{border-top:1px solid var(--line)}
+#tasiaWebDavConfig .activity strong{font-size:14px;font-weight:550}
+#tasiaWebDavConfig .activity svg{color:#91a5df}
+#tasiaWebDavConfig .activity details{margin:0;padding:15px 0;font-size:14px}
+#tasiaWebDavConfig .activity p{margin-top:6px}
+#tasiaWebDavConfig .panel h2{font-size:23px;margin-bottom:5px}
+#tasiaWebDavConfig #files .scroll{border-radius:10px;border:1px solid var(--line)}
+#tasiaWebDavConfig #files td:first-child button{color:#b3c5ff}
+#tasiaWebDavConfig #files #rows td{padding:9px 12px}
+#tasiaWebDavConfig #files #rows button{padding:0;min-height:30px}
+#tasiaWebDavConfig label small{margin-top:5px}
+#tasiaWebDavConfig #settings details,#tasiaWebDavConfig #edit details{padding:16px 0 4px}
+#tasiaWebDavConfig summary{color:#cbd5eb}
+#tasiaWebDavConfig .trail button{min-height:30px}
+@container(max-width:940px){
+ #tasiaWebDavConfig .workspace{grid-template-columns:1fr;gap:17px;margin-top:16px}
+ #tasiaWebDavConfig aside{padding:0;border:0}
+ #tasiaWebDavConfig #choice{display:flex;align-items:center;gap:14px;margin-bottom:13px}
+ #tasiaWebDavConfig #picker{width:auto;flex:1;margin:0}
+ #tasiaWebDavConfig .tabs{grid-template-columns:repeat(4,1fr)}
+ #tasiaWebDavConfig .tabs button{justify-content:center;padding:9px 3px;gap:7px}
+}
+@container(max-width:680px){
+ #tasiaWebDavConfig .tw{padding:14px 12px 45px}
+ #tasiaWebDavConfig .version{display:none}
+ #tasiaWebDavConfig header{padding-bottom:12px}
+ #tasiaWebDavConfig header h1{font-size:18px}
+ #tasiaWebDavConfig .brand{width:33px;height:33px}
+ #tasiaWebDavConfig #add{font-size:12px;padding:7px;gap:3px;min-height:38px}
+ #tasiaWebDavConfig .tabs{gap:3px}
+ #tasiaWebDavConfig .tabs button{flex-direction:column;font-size:12px;padding:8px 0;gap:4px}
+ #tasiaWebDavConfig .hero{padding:18px 15px}
+ #tasiaWebDavConfig .heroText{width:100%}
+ #tasiaWebDavConfig .heroText>.tr:first-child{gap:6px}
+ #tasiaWebDavConfig .art{width:35%;height:auto;top:2px;right:-5%}
+ #tasiaWebDavConfig #serverName{max-width:76%;font-size:24px}
+ #tasiaWebDavConfig .eyebrow{font-size:10px;letter-spacing:1px}
+ #tasiaWebDavConfig #url{font-size:12px}
+ #tasiaWebDavConfig .actions{gap:7px;margin-top:14px}
+ #tasiaWebDavConfig .actions button{flex:1 1 auto;padding:9px 5px;font-size:13px}
+ #tasiaWebDavConfig .stats{gap:7px}
+ #tasiaWebDavConfig .stats>div{grid-template-columns:1fr;padding:12px 7px;align-content:start}
+ #tasiaWebDavConfig .stats b{font-size:19px;margin-top:9px}
+ #tasiaWebDavConfig .stats small{font-size:11px;line-height:1.25}
+ #tasiaWebDavConfig .tile{width:30px;height:30px;border-radius:8px}
+ #tasiaWebDavConfig .tile svg{width:16px;height:16px}
+ #tasiaWebDavConfig .sectionTitle{margin:13px 0 7px}
+ #tasiaWebDavConfig .sectionTitle h3{font-size:16px}
+ #tasiaWebDavConfig .panel{padding:14px}
+ #tasiaWebDavConfig .activity{padding:0 14px}
+ #tasiaWebDavConfig .activity>.bar{gap:4px;padding:11px 0;align-items:flex-start;flex-direction:column}
+ #tasiaWebDavConfig .activity>.bar .sub{padding-left:28px}
  #tasiaWebDavConfig .grid{grid-template-columns:1fr}
- #tasiaWebDavConfig .tabs{gap:0}
- #tasiaWebDavConfig .tabs button{padding:9px 7px;flex:1}
- #tasiaWebDavConfig .actions button{flex:1 1 auto}
  #tasiaWebDavConfig :is(td,th):nth-child(2),#tasiaWebDavConfig :is(td,th):nth-child(3){display:none}
- #tasiaWebDavConfig th:first-child{width:60%}
- #tasiaWebDavConfig :is(th,td){padding:7px 4px}
- #tasiaWebDavConfig h1{font-size:21px}
- #tasiaWebDavConfig .logo{width:38px;height:38px;padding:7px}
+ #tasiaWebDavConfig th:first-child{width:59%}
+ #tasiaWebDavConfig #files #rows td{padding:7px 5px}
+ #tasiaWebDavConfig .panel h2{font-size:19px}
 }
 </style>
 <main class="tw">
 <header class="bar"><div class="tr">
-<svg class="logo" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17H6a5 5 0 1 1 .8-9.9A6.2 6.2 0 0 1 18.7 9a4 4 0 0 1-.7 8h-1M12 21V10m-4 4 4-4 4 4"/></svg>
-<div><h1>Tasia WebDAV</h1><small>Jellyfin plugin · 1.0.14</small></div></div>
-<button id="add">+ Add connection</button></header>
+<div class="brand"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 18H6a5 5 0 1 1 .8-9.9A6.2 6.2 0 0 1 18.7 10a4 4 0 0 1-.7 8h-1M12 21V10m-4 4 4-4 4 4"/></svg></div><h1>Tasia <span>WebDAV</span></h1><span class="version">v1.0.15</span></div>
+<button id="add"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M12 5v14"/></svg> Add connection</button></header>
 <div id="globalMsg" role="status" class="note info"></div>
-<div class="panel top" id="overview" hidden>
-<div class="bar"><select id="picker" style="flex:1 1 200px;max-width:450px;font-weight:650" aria-label="Active connection"></select><span class="tag" id="health"></span></div>
-<p class="sub gap" id="url"></p>
-<div class="stats">
-<div><small>Shortcuts</small><b id="links">—</b></div><div><small>Photos</small><b id="photos">—</b></div>
-<div><small>Libraries</small><b id="libs">—</b></div><div><small>Last successful sync</small><b id="last">—</b></div>
-</div>
-<div class="bar"><div class="tr actions"><button class="primary" id="sync">Sync now</button><button id="test">Test connection</button><button id="status">Refresh status</button></div><span class="sub" id="tested"></span></div>
+<div class="workspace">
+<aside>
+<div id="choice"><label class="eyebrow" for="picker">Active connection</label>
+<select id="picker"></select></div>
+<nav class="tabs" aria-label="WebDAV workspace"><button id="tabOverview"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z"/></svg><span>Overview</span></button><button id="tabFiles"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7V5a1 1 0 0 1 1-1h6l2 3h8a1 1 0 0 1 1 1v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7zm0 3h18"/></svg><span>Files</span></button><button id="tabEdit"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 15l6-6M7.5 10.5l-3 3a4.25 4.25 0 0 0 6 6l3-3m-3-9 3-3a4.25 4.25 0 0 1 6 6l-3 3"/></svg><span>Connection</span></button><button id="tabSettings"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h3m5 0h10M3 17h10m5 0h3M6 7a2.5 2.5 0 1 0 5 0 2.5 2.5 0 1 0-5 0m7 10a2.5 2.5 0 1 0 5 0 2.5 2.5 0 1 0-5 0"/></svg><span>Settings</span></button></nav>
+</aside>
+<div class="content">
+<section id="overview" hidden>
+<div class="hero"><svg class="art" viewBox="0 0 350 220" aria-hidden="true">
+<defs>
+<linearGradient id="twSlab" x2="1" y2="1"><stop stop-color="#161b44"/><stop offset=".45" stop-color="#4359aa"/><stop offset=".54" stop-color="#253776"/><stop offset="1" stop-color="#121732"/></linearGradient>
+<linearGradient id="twTop" x2="1" y2="1"><stop stop-color="#4056ad"/><stop offset=".55" stop-color="#243774"/><stop offset="1" stop-color="#426ac7"/></linearGradient>
+<linearGradient id="twNeon"><stop stop-color="#87efff"/><stop offset=".5" stop-color="#91a2ff"/><stop offset="1" stop-color="#af79ff"/></linearGradient>
+<pattern id="twGrid" width="56" height="28" patternUnits="userSpaceOnUse"><path d="M0 0l56 28M56 0L0 28" stroke="#7186e6" stroke-width=".6" opacity=".25"/></pattern>
+</defs>
+<rect width="350" height="220" fill="url(#twGrid)"/>
+<g fill="none" stroke="url(#twNeon)" opacity=".8"><path d="M0 168l56-28 56 28 56-28m58 0 54 28 56-28M0 56l84 42 56-28m110 20 60-30 40 20" /></g>
+<g fill="#90dbff"><circle cx="56" cy="140" r="3"/><circle cx="280" cy="168" r="3"/><circle cx="310" cy="60" r="3"/><circle cx="84" cy="98" r="3"/></g><g transform="translate(194 131)">
+ <path d="M-78 0v15q0 5 6 8l64 32q8 4 16 0l64-32q6-3 6-8V0" fill="url(#twSlab)" stroke="#6688ec"/>
+ <path d="M-73-5l65-32q8-4 16 0L73-5q10 5 0 10L8 37q-8 4-16 0L-73 5q-10-5 0-10Z" fill="url(#twTop)" stroke="url(#twNeon)" stroke-width="1.6"/>
+ <path d="M-63 19l27 13.5" stroke="#77e3ff" stroke-width="3" stroke-linecap="round"/>
+ <g fill="#91f5fd"><circle cx="57" cy="22" r="2"/><circle cx="64" cy="18.5" r="2"/></g></g><g transform="translate(194 104)">
+ <path d="M-78 0v15q0 5 6 8l64 32q8 4 16 0l64-32q6-3 6-8V0" fill="url(#twSlab)" stroke="#6688ec"/>
+ <path d="M-73-5l65-32q8-4 16 0L73-5q10 5 0 10L8 37q-8 4-16 0L-73 5q-10-5 0-10Z" fill="url(#twTop)" stroke="url(#twNeon)" stroke-width="1.6"/>
+ <path d="M-63 19l27 13.5" stroke="#77e3ff" stroke-width="3" stroke-linecap="round"/>
+ <g fill="#91f5fd"><circle cx="57" cy="22" r="2"/><circle cx="64" cy="18.5" r="2"/></g></g><g transform="translate(194 77)">
+ <path d="M-78 0v15q0 5 6 8l64 32q8 4 16 0l64-32q6-3 6-8V0" fill="url(#twSlab)" stroke="#6688ec"/>
+ <path d="M-73-5l65-32q8-4 16 0L73-5q10 5 0 10L8 37q-8 4-16 0L-73 5q-10-5 0-10Z" fill="url(#twTop)" stroke="url(#twNeon)" stroke-width="1.6"/>
+ <path d="M-63 19l27 13.5" stroke="#77e3ff" stroke-width="3" stroke-linecap="round"/>
+ <g fill="#91f5fd"><circle cx="57" cy="22" r="2"/><circle cx="64" cy="18.5" r="2"/></g></g><g transform="matrix(1 .5 -1 .5 194 76)" fill="none" stroke="#c6e7ff" stroke-width="2.8" stroke-linejoin="round"><path d="M-15 11a11 11 0 1 1 1-22 15 15 0 0 1 29 3 10 10 0 1 1 1 19z"/></g></svg>
+<div class="heroText"><div class="tr"><span class="eyebrow">WebDAV server</span><span class="tag" id="health"></span></div>
+<h2 id="serverName"></h2><p class="sub" id="url"></p>
+<div class="tr actions"><button class="primary" id="sync"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4v6h6M20 20v-6h-6M4 10a8 8 0 0 1 15-2M20 14a8 8 0 0 1-15 2"/></svg><span id="syncLabel">Sync now</span></button><button id="test"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12h5l3-8 4 16 3-8h5"/></svg>Test connection</button></div></div></div>
 <div id="testMsg" role="status" class="note info"></div><div id="libraryMsg" role="status" class="note info"></div>
-<details><summary>Library paths &amp; diagnostics</summary><div id="paths" class="sub"></div></details>
+<div class="bar sectionTitle"><h3>Sync overview</h3><button id="status"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4v6h6M20 20v-6h-6M4 10a8 8 0 0 1 15-2M20 14a8 8 0 0 1-15 2"/></svg>Refresh status</button></div>
+<div class="stats"><div><span class="tile"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h16v16H4z M10 8l6 4-6 4z"/></svg></span><b id="links">—</b><small>Media shortcuts</small></div><div><span class="tile"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4h18v16H3z M3 17l5-5 3 3 4-4 6 6M9 9a1.5 1.5 0 1 0-3 0 1.5 1.5 0 1 0 3 0"/></svg></span><b id="photos">—</b><small>Local photos</small></div><div><span class="tile"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7V5a1 1 0 0 1 1-1h6l2 3h8a1 1 0 0 1 1 1v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7zm0 3h18"/></svg></span><b id="dirs">—</b><small>Folders scanned</small></div></div>
+<div class="panel activity">
+<div class="bar"><div class="tr"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 7v5l3 2"/></svg><strong>Last successful sync</strong></div><span id="last" class="sub">—</span></div>
+<div class="bar"><div class="tr"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12h5l3-8 4 16 3-8h5"/></svg><strong>Connection test</strong></div><span class="sub" id="tested"></span></div>
+<details id="details"><summary>Library paths &amp; diagnostics</summary><div id="paths" class="sub"></div></details>
 </div>
-<nav class="tabs" aria-label="WebDAV settings"><button id="tabFiles">Browse files</button><button id="tabEdit">Connection</button><button id="tabSettings">Global settings</button></nav>
+<button id="openFiles"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7V5a1 1 0 0 1 1-1h6l2 3h8a1 1 0 0 1 1 1v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7zm0 3h18"/></svg>Browse remote files <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></button>
+</section>
 <section id="files" class="panel" hidden>
 <div class="bar"><h2>Live WebDAV</h2><button id="refresh">Refresh folder</button></div>
 <div class="tr trail" id="crumbs"></div>
@@ -142,7 +254,7 @@
 <label>Temporary storage in MB<input id="cache" type="number" min="100" required></label></div></details>
 <div class="tr footer"><button id="saveGlobal" class="primary">Save settings</button></div><div role="status" id="settingsMsg" class="note info"></div>
 </section>
-</main>
+</div></div></main>
 <script>
 (() => {
     const root = document.currentScript?.closest('#tasiaWebDavConfig') || document.getElementById('tasiaWebDavConfig');
@@ -158,15 +270,16 @@
     };
     const errorText = e => e.message || String(e);
     const route = id => '/connections/' + encodeURIComponent(id);
-    let list = [], current, panel = 'files', dirty = false, settingsDirty = false;
+    let active = false, watching = false, browserRequest;
+    let list = [], current, panel = 'overview', dirty = false, settingsDirty = false;
     let folder = '', offset = 0, browseSeq = 0, timer, epoch = 0, statusSeq = 0, draftSeq = 0;
-    async function api(path, method = 'GET', body) {
+    async function api(path, method = 'GET', body, signal) {
         const headers = {Accept:'application/json; profile="CamelCase"'};
         const token = ApiClient.accessToken?.();
         if (token) headers.Authorization = 'MediaBrowser Token="' + token + '"';
         if (body) headers['Content-Type'] = 'application/json';
         const response = await fetch(ApiClient.getUrl('TasiaWebDav/Api' + path),
-            {method, headers, body: body ? JSON.stringify(body) : undefined, cache:'no-store'});
+            {method, headers, signal, body: body ? JSON.stringify(body) : undefined, cache:'no-store'});
         const text = await response.text();
         let data;
         try { data = text ? JSON.parse(text) : null; } catch { throw Error('Unexpected response from Jellyfin (HTTP ' + response.status + ').'); }
@@ -179,12 +292,18 @@
     }
     function view(name) {
         panel = name; root.dataset.panel = name;
-        for (const id of ['files','edit','settings']) {
+        clearTimeout(timer);
+        ++statusSeq; ++browseSeq;
+        browserRequest?.abort();
+        for (const id of ['overview','files','edit','settings']) {
             el(id).hidden = id !== name;
             el('tab' + id[0].toUpperCase() + id.slice(1)).setAttribute('aria-pressed',String(id === name));
         }
         if (name === 'files' && current) browse(folder, offset);
+        if (name === 'overview' && current) status(watching);
     }
+    click('tabOverview', () => view('overview'));
+    click('openFiles', () => view('files'));
     click('tabFiles', () => view('files'));
     click('tabEdit', () => view('edit'));
     click('tabSettings', () => view('settings'));
@@ -198,65 +317,78 @@
         if (detail) note('testMsg',detail,'bad');
     }
     async function status(poll = false) {
-        if (!current) return;
+        if (!current || !active || document.hidden || panel !== 'overview') return;
         clearTimeout(timer);
         const serial = ++statusSeq, id = current.id;
         try {
-            const data = await api(route(id) + '/library');
+            const {job,totals} = await api(route(id) + '/summary');
             if (serial !== statusSeq) return;
-            const job = data.job || {}, libs = data.libraries || [];
-            set('links',(data.shortcutCount || 0).toLocaleString());
-            set('photos',(data.photoCount || 0).toLocaleString());
-            set('libs',libs.length);
-            set('last',stamp(job.lastSuccessUtc));
-            el('paths').replaceChildren();
-            for (const line of [data.folderPath, ...libs.map(l => l.name + ' · ' + l.folder),
-                'Last test · ' + (current.lastTestStatus || 'None') + ' · ' + stamp(current.lastTestedAt),
-                'Folders scanned · ' + (job.directoriesScanned || 0) + ' · Photos skipped · ' + (job.photosSkipped || 0)]) {
-                if (line) { const p = document.createElement('p'); p.textContent = line; el('paths').append(p); }
-            }
+            const fmt = n => n == null ? '—' : n.toLocaleString();
+            set('links',fmt(totals?.shortcuts));
+            set('photos',fmt(totals?.photos));
+            set('dirs',fmt(totals?.directories));
+            set('last',totals ? stamp(totals.lastSuccessUtc) : 'Available after the next sync');
+            watching = job.running;
             el('sync').disabled = !!job.running || !current.isEnabled;
-            set('sync', job.running ? 'Syncing…' : 'Sync now');
+            set('syncLabel',job.running ? 'Syncing…' : 'Sync now');
             if (job.running) {
                 note('libraryMsg',(job.directoriesScanned || 0) + ' folders scanned · ' + (job.mediaFound || 0) + ' media found · ' + (job.shortcutsWritten || 0) + ' shortcuts written');
-                timer = setTimeout(() => status(true),4000);
-            } else {
-                if (job.errorMessage) note('libraryMsg',job.errorMessage,'bad');
-                else if (poll) note('libraryMsg','Sync complete. ' + (libs.length ? 'Refresh the folder after Jellyfin finishes indexing.' : 'Check the prepared folder under Library paths.'),'ok');
-                else note('libraryMsg');
-                if (poll && panel === 'files') browse(folder,offset);
-            }
-        } catch (e) {
+                timer = setTimeout(() => status(true),8000);
+            } else if (job.errorMessage) note('libraryMsg',job.errorMessage,'bad');
+            else if (poll) note('libraryMsg','Sync complete. Check Files after Jellyfin finishes indexing.','ok');
+            else note('libraryMsg');
+        } catch(e) {
             if (serial !== statusSeq) return;
             note('libraryMsg','Status unavailable. ' + errorText(e),'bad');
             el('sync').disabled = !current.isEnabled;
-            set('sync','Sync now');
+            set('syncLabel','Sync now');
         }
     }
+    el('details').ontoggle = async () => {
+        if (!current || !el('details').open) return;
+        const key = epoch;
+        set('paths','Loading paths…');
+        try {
+            const data = await api(route(current.id) + '/paths');
+            if (key !== epoch) return;
+            el('paths').replaceChildren();
+            for (const line of ['Local folder · ' + data.folder, 'Libraries · ' + data.libraries.length,
+                ...data.libraries.map(l => l.name + ' · ' + l.folder), 'Last test · ' + (current.lastTestStatus || 'None') + ' · ' + stamp(current.lastTestedAt)]) {
+                const p = document.createElement('p'); p.textContent = line; el('paths').append(p);
+            }
+        } catch(e) { if (key === epoch) set('paths',errorText(e)); }
+    };
     function select(c) {
         current = c;
         ++epoch; ++statusSeq; ++browseSeq; ++draftSeq; clearTimeout(timer);
         folder = ''; offset = 0; el('filter').value = ''; dirty = false;
-        el('overview').hidden = !c;
+        watching = false;
+        el('choice').hidden = !c;
+        el('tabOverview').disabled = !c;
+        el('openFiles').disabled = !c?.isEnabled;
+        el('details').open = false;
         note('globalMsg');
         el('tabFiles').disabled = !c?.isEnabled;
         el('add').hidden = !c;
+        el('tabEdit').querySelector('span').textContent = c ? 'Connection' : 'New';
         for (const key of ['testMsg','libraryMsg','draftMsg','saveMsg']) note(key);
-        for (const key of ['links','photos','libs','last']) set(key,'—');
+        for (const key of ['links','photos','dirs','last']) set(key,'—');
         el('paths').replaceChildren();
         el('rows').replaceChildren();
         editor(c);
         if (!c) { view('edit'); return; }
         el('picker').value = c.id;
+        set('serverName', c.name);
         set('url', (mode(c) === 'None' ? 'Anonymous' : mode(c)) + '  ·  ' + c.effectiveUrl.replace(/\/+$/,'') + '/' + (c.remotePath || '').replace(/^\/+/, ''));
         tested(c.lastTestStatus,c.lastTestedAt,c.lastTestError);
-        set('sync','Sync now');
+        set('syncLabel','Sync now');
         el('test').disabled = el('sync').disabled = !c.isEnabled;
-        status();
-        view(c.isEnabled ? 'files' : 'edit');
+        view('overview');
     }
     async function load(id) {
+        const generation = epoch;
         const items = await api('/connections');
+        if (epoch !== generation || !active) return;
         list = items;
         el('picker').replaceChildren(...list.map(c => new Option(c.name,c.id)));
         select(list.find(c => c.id === id) || list[0]);
@@ -293,6 +425,7 @@
             const result = await api(route(current.id) + '/library','POST',{createLibrary:true});
             if (key !== epoch) return;
             if (!settingsDirty && result.baseUrl) el('stream').value = result.baseUrl;
+            watching = true;
             await status(true);
         } catch(e) {
             if (key === epoch) { note('libraryMsg',errorText(e),'bad'); el('sync').disabled = false; }
@@ -300,6 +433,8 @@
     });
     async function browse(path = '', start = 0) {
         if (!current?.isEnabled) return;
+        browserRequest?.abort();
+        browserRequest = new AbortController();
         const key = ++browseSeq;
         if (folder !== path) el('filter').value = '';
         folder = path; offset = start;
@@ -316,7 +451,7 @@
         el('pager').hidden = el('repair').hidden = true;
         note('summary','Reading WebDAV…');
         try {
-            const data = await api(route(current.id) + '/browse','POST',{path,offset:start,filter:val('filter')});
+            const data = await api(route(current.id) + '/browse','POST',{path,offset:start,filter:val('filter')},browserRequest.signal);
             if (key !== browseSeq) return;
             offset = data.offset;
             const end = offset + data.rows.length;
@@ -481,12 +616,24 @@
         } catch(e) { note('settingsMsg',errorText(e),'bad'); }
         finally { el('saveGlobal').disabled = false; }
     });
+    function visibility() {
+        if (!active) return;
+        if (document.hidden) {
+            clearTimeout(timer);
+            ++statusSeq;
+        } else if (panel === 'overview') status(watching);
+    }
     root.addEventListener('viewshow',() => {
+        document.addEventListener('visibilitychange',visibility);
+        active = true;
         note('globalMsg');
         if (!dirty) load(current?.id).catch(e => note('globalMsg',errorText(e),'bad'));
         globalSettings().catch(e => note('settingsMsg',errorText(e),'bad'));
     });
     root.addEventListener('viewhide',() => {
+        document.removeEventListener('visibilitychange',visibility);
+        active = false; ++epoch;
+        browserRequest?.abort();
         clearTimeout(timer); ++statusSeq; ++browseSeq; ++draftSeq;
         el('pass').value = el('token').value = '';
         dirty = false;

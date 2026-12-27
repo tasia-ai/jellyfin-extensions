@@ -111,6 +111,14 @@
         "targetAbi": "12.4.0.0",
         "timestamp": "2026-12-27T09:41:36Z",
         "version": "1.0.14"
+      },
+      {
+        "changelog": "## [1.0.15] - 2026-12-27\n\n- New responsive overview and file browser navigation. Open Files to contact WebDAV.\n- Show totals from the last successful sync without recursive counts. Totals appear after the first successful sync on this version.\n- Pause progress checks off the overview. Remove per-file library preview rebuilds and avoid forced scans on unchanged connection saves.\n",
+        "checksum": "e83d87e846ec272e925b57830e7bbdd0",
+        "sourceUrl": "https://raw.githubusercontent.com/tasia-ai/jellyfin-extensions/main/repository/Tasia.WebDav.1.0.15.zip",
+        "targetAbi": "12.4.0.0",
+        "timestamp": "2026-12-27T12:54:35Z",
+        "version": "1.0.15"
       }
     ]
   },

@@ -140,12 +140,12 @@ public sealed class StrmLibraryService
     /// Starts a background job that scans the connection, writes .strm shortcuts
     /// and (optionally) creates or updates the Jellyfin libraries.
     /// </summary>
-    public bool StartJob(WebDavConnection connection, string baseUrl, bool createLibrary)
+    public bool StartJob(WebDavConnection connection, string baseUrl, bool createLibrary, bool forceScan = true)
     {
         var state = TryBeginJob(connection);
         if (state == null) return false;
 
-        _ = Task.Run(() => RunJobAsync(connection, baseUrl, createLibrary, state, CancellationToken.None, forceScan: true));
+        _ = Task.Run(() => RunJobAsync(connection, baseUrl, createLibrary, state, CancellationToken.None, forceScan));
         return true;
     }
 
@@ -211,8 +211,71 @@ public sealed class StrmLibraryService
                 if (state.ErrorMessage == null) state.LastSuccessUtc = state.CompletedAtUtc;
                 state.Phase = state.ErrorMessage == null ? "done" : "error";
                 state.Running = false;
+                if (state.ErrorMessage == null) SaveSummary(state);
             }
         }
+    }
+
+    // One small snapshot per connection. Never enumerate media to render the dashboard.
+    internal sealed record Summary(string Folder, DateTime? LastSuccessUtc, int Shortcuts, int Photos, int Directories);
+    private readonly ConcurrentDictionary<Guid, Summary> _summaries = new();
+    private string SummaryPath(Guid id) => Path.Combine(_applicationPaths.DataPath, $"tasia-webdav-{id:N}.json");
+
+    private void SaveSummary(StrmJobState state)
+    {
+        var summary = new Summary(state.FolderPath, state.LastSuccessUtc, state.ShortcutsWritten,
+            state.PhotosWritten, state.DirectoriesScanned);
+        _summaries[state.ConnectionId] = summary;
+        var path = SummaryPath(state.ConnectionId);
+        try
+        {
+            File.WriteAllText(path + ".tmp", JsonSerializer.Serialize(summary));
+            File.Move(path + ".tmp", path, true);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            _logger.LogWarning(ex, "Unable to persist WebDAV sync totals");
+        }
+    }
+
+    internal Summary? GetSummary(Guid id)
+    {
+        if (!_summaries.TryGetValue(id, out var summary))
+        {
+            var path = SummaryPath(id);
+            if (!File.Exists(path)) return null;
+            try
+            {
+                summary = JsonSerializer.Deserialize<Summary>(File.ReadAllText(path));
+                if (summary == null) return null;
+                summary = _summaries.GetOrAdd(id, summary);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
+            {
+                return null;
+            }
+        }
+        return PathsEqual(summary.Folder, GetConnectionFolder(id)) ? summary : null;
+    }
+
+    internal void ForgetSummary(Guid id)
+    {
+        _summaries.TryRemove(id, out _);
+        _jobs.TryRemove(id, out _);
+        try { File.Delete(SummaryPath(id)); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            _logger.LogWarning(ex, "Unable to clear WebDAV sync totals");
+        }
+    }
+
+    internal object GetLibraryPaths(Guid id)
+    {
+        var folder = GetConnectionFolder(id);
+        var libraries = _libraryManager.GetVirtualFolders(false)
+            .SelectMany(v => v.Locations.Where(l => IsInsideFolder(Path.GetFullPath(l), folder))
+                .Select(l => new { v.Name, folder = l })).ToList();
+        return new { folder, libraries };
     }
 
     /// <summary>
@@ -277,7 +340,7 @@ public sealed class StrmLibraryService
             var photoLimitBytes = _plugin.Configuration.PhotoDownloadLimitMb > 0
                 ? (long)_plugin.Configuration.PhotoDownloadLimitMb * 1024 * 1024
                 : 0;
-            var mirroredBytes = downloadPhotos ? SumExistingPhotoBytes(connectionFolder) : 0;
+            long? mirroredBytes = null;
             var effectiveCreateLibrary = createLibrary && _plugin.Configuration.CreateLibrariesAutomatically;
 
             if (job != null)
@@ -307,7 +370,7 @@ public sealed class StrmLibraryService
                 job.ShortcutsWritten = shortcutCount;
                 job.PhotosWritten = photoCount;
                 job.PhotosSkipped = photoSkipped;
-                job.Libraries = groups.Keys.Select(CreateLibraryInfoPreview).ToList();
+
             }
 
             void WriteShortcut(DiscoveredMediaFile media)
@@ -399,7 +462,8 @@ public sealed class StrmLibraryService
                     else
                     {
                         var size = photo.Size ?? 0;
-                        if (!PhotoDownloadBudget.CanDownload(mirroredBytes, size, photoLimitBytes))
+                        mirroredBytes ??= photoLimitBytes > 0 ? SumExistingPhotoBytes(connectionFolder) : 0L;
+                        if (!PhotoDownloadBudget.CanDownload(mirroredBytes.Value, size, photoLimitBytes))
                         {
                             photoSkipped++;
                             UpdateJobStats();
@@ -445,19 +509,6 @@ public sealed class StrmLibraryService
                     failed++;
                     _logger.LogWarning(ex, "Could not download photo {Path}", photo.RemotePath);
                 }
-            }
-
-            StrmLibraryInfo CreateLibraryInfoPreview(string group)
-            {
-                var groupFolder = group.Length > 0
-                    ? Path.Combine(connectionFolder, SanitizeSegment(group))
-                    : connectionFolder;
-                return new StrmLibraryInfo
-                {
-                    Folder = groupFolder,
-                    CollectionType = GetTargetCollectionType(connection, group).ToString(),
-                    Name = BuildLibraryName(connection, group)
-                };
             }
 
             var scan = await _libraryScanner
@@ -675,7 +726,7 @@ public sealed class StrmLibraryService
     /// </summary>
     public void RegenerateInBackground(WebDavConnection connection, string baseUrl)
     {
-        StartJob(connection, baseUrl, createLibrary: true);
+        StartJob(connection, baseUrl, createLibrary: true, forceScan: false);
     }
 
     /// <summary>

@@ -152,9 +152,13 @@ public class ScheduledSyncTests
                 ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext() }
             };
             var query = new WebDavApiController.BrowseRequest { Path = "Movies", Filter = "New" };
+            Assert.IsType<UnauthorizedResult>(api.GetSummary(remote.Id));
+            Assert.IsType<UnauthorizedResult>(api.GetLibraryPaths(remote.Id));
             Assert.IsType<UnauthorizedResult>(await api.Browse(remote.Id, query));
             var identity = new ClaimsIdentity(new[] { new Claim(ClaimTypes.NameIdentifier, Guid.NewGuid().ToString()) }, "test");
             api.HttpContext.User = new ClaimsPrincipal(identity);
+            Assert.IsType<ForbidResult>(api.GetSummary(remote.Id));
+            Assert.IsType<ForbidResult>(api.GetLibraryPaths(remote.Id));
             Assert.IsType<ForbidResult>(await api.Browse(remote.Id, query));
             identity.AddClaim(new Claim(ClaimTypes.Role, "Administrator"));
             Assert.IsType<BadRequestObjectResult>(await api.Browse(remote.Id, new() { Path = "../other" }));
@@ -171,6 +175,19 @@ public class ScheduledSyncTests
             await Run();
             Assert.Equal(2, Files().Length);
             Assert.Equal("Local only", await Status());
+            // A status request should read the last successful totals, even after restart.
+            // Add an unrelated file. A recursive recount would incorrectly return three.
+            var extra = Path.Combine(library.GetConnectionFolder(remote), "unrelated.strm");
+            File.WriteAllText(extra, "local");
+            var restarted = new StrmLibraryService(plugin, connections, scanner, paths, manager, NullLogger<StrmLibraryService>.Instance);
+            var overview = new WebDavApiController(plugin, connections, scanner, restarted, null!)
+                { ControllerContext = api.ControllerContext };
+            var snapshot = Assert.IsType<OkObjectResult>(overview.GetSummary(remote.Id));
+            var totals = JsonSerializer.SerializeToElement(snapshot.Value).GetProperty("totals");
+            Assert.Equal(2, totals.GetProperty("Shortcuts").GetInt32());
+            Assert.Equal(2, totals.GetProperty("Directories").GetInt32());
+            Assert.Equal(0, totals.GetProperty("Photos").GetInt32());
+            File.Delete(extra);
             await Run();
             Assert.Equal(2, ((FakeServer)manager).Scans);
             var success = library.GetJob(remote.Id).LastSuccessUtc;
