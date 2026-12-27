@@ -128,9 +128,17 @@
     "guid": "e4b3653f-ABF2-4345-80D5-409EF67383FD",
     "imageUrl": "https://raw.githubusercontent.com/tasia-ai/jellyfin-extensions/main/repository/icon-youtube.png",
     "name": "Tasia YouTube Browser",
-    "overview": "Import channels privately with CSV, links or the browser extension. Select profiles for Google sign-in. Search with yt in Jellyfin, save favorites and play MP4 with optional Gifted integration.",
+    "overview": "Pair the optional desktop browser extension to sync subscriptions privately every 12 hours. Manual CSV imports, selected Google profiles, native yt search, favorites and optional Gifted playback.",
     "owner": "tasia-ai",
     "versions": [
+      {
+        "changelog": "Optional automatic YouTube subscription sync every 12 hours. Install browser extension 1.5.0 separately and select My channels > Pair browser over HTTPS. One-time pairing, revocation and optional two-pass removal. Manual imports and OAuth permissions stay separate.",
+        "checksum": "e6b5a1e5829c4ed4df2f17895a5465e0",
+        "sourceUrl": "https://raw.githubusercontent.com/tasia-ai/jellyfin-extensions/main/repository/Tasia.YouTube.1.5.0.zip",
+        "targetAbi": "12.4.0.0",
+        "timestamp": "2026-12-27T19:02:18Z",
+        "version": "1.5.0"
+      },
       {
         "changelog": "After updating, select your profile and other permitted accounts under Google sign-in access. OAuth is paused until selected. Everyone can import private channels via the optional browser extension, Takeout CSV or links. My channels shows recent public videos on demand.",
         "checksum": "c199457fcdfe34fc41b89ebb18a0e1c0",

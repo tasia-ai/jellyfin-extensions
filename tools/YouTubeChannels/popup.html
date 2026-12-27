@@ -1,17 +1,32 @@
 <!doctype html>
 <html lang="pl"><meta charset="utf-8"><title>Moje kanały</title>
 <style>
-body{width:320px;margin:0;padding:22px;background:#12121b;color:#f6f7fa;font:14px/1.5 system-ui}
-h1{font-size:22px;letter-spacing:-.6px;margin:0}span{color:#ff4662}p{color:#c6c6d6}
-button,a{color:white;font:inherit;font-weight:600}button{background:#bd1d3d;border:0;border-radius:10px;padding:12px;width:100%;cursor:pointer}button:disabled{opacity:.6}
-#download{background:#22604e;border-radius:10px;padding:10px;text-align:center;text-decoration:none}
-#download:not([hidden]),output{display:block;margin:14px 0}
+*{box-sizing:border-box}body{width:360px;margin:0;padding:20px;background:#11131d;color:#f6f7fa;font:14px/1.45 system-ui}
+h1{font-size:21px;letter-spacing:-.6px;margin:0}span{color:#ff4662}p,small{color:#c6c6d6}
+button,a{color:white;font:inherit;font-weight:600}button,input[type=password]{border:0;border-radius:9px;padding:11px;width:100%;margin:6px 0}
+input[type=password]{background:#090b11;color:white;border:1px solid #474d61}button{background:#bd1d3d;cursor:pointer}button:disabled{opacity:.6}
+#stop,#start,#download{background:#303644}#download{padding:10px;border-radius:9px;text-align:center;text-decoration:none}
+#download:not([hidden]),output,label{display:block;margin:10px 0}output{color:#8fdfd4;overflow-wrap:anywhere}summary{cursor:pointer}details{margin-top:14px}
 </style>
 <h1><span>▶</span> Moje kanały</h1>
-<p>Otwórz <a href="https://www.youtube.com/feed/channels" target="_blank" rel="noopener noreferrer">listę subskrypcji YouTube</a>. Uruchom rozszerzenie na tej karcie i zostaw okienko otwarte podczas przewijania.</p>
+<section id="setup">
+<p>W Jellyfin Web wybierz YouTube → My channels → Pair browser. Otwórz <a href="https://www.youtube.com/feed/channels" target="_blank" rel="noopener noreferrer">subskrypcje YouTube</a> na swoim koncie i wklej tutaj kod.</p>
+<input type="password" id="code" placeholder="Prywatny kod parowania" autocomplete="off" aria-label="Kod parowania">
+<small>Co 12 godzin rozszerzenie otworzy kartę YouTube w tle i wyśle nazwy oraz identyfikatory kanałów do wybranego Jellyfina. Używaj osobnego profilu przeglądarki dla każdego konta.</small>
+<button id="pair">Połącz i synchronizuj</button>
+</section>
+<section id="linked" hidden>
+<p id="server"></p>
+<label><input id="mirror" type="checkbox"> Usuwaj po dwóch pełnych odczytach</label>
+<small>Dotyczy tylko kanałów z synchronizacji. Import ręczny pozostaje.</small>
+<button id="now">Synchronizuj teraz</button>
+<button id="stop">Zatrzymaj i zapomnij na tym urządzeniu</button>
+</section>
+<output role="status"></output>
+<details><summary>Ręczny eksport CSV</summary>
+<p>Na karcie subskrypcji YouTube zostaw okienko otwarte do końca odczytu.</p>
 <button id="start">Zbierz kanały</button>
-<output role="status">Lista pozostaje na tym urządzeniu.</output>
 <a id="download" download="subscriptions.csv" hidden>Pobierz CSV</a>
-<p>W Jellyfin Web wybierz YouTube → My channels i wczytaj plik CSV.</p>
-<script src="popup.js"></script>
+</details>
+<script src="collect.js"></script><script src="popup.js"></script>
 </html>

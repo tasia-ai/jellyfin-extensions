@@ -1,16 +1,20 @@
-# Tasia YouTube Browser 1.4.0
+# Tasia YouTube Browser 1.5.0
 
 Install or update **Tasia YouTube Browser** in the [Tasia Jellyfin catalog](https://raw.githubusercontent.com/tasia-ai/jellyfin-extensions/main/repository/manifest.json). Restart Jellyfin and hard-refresh its bundled web client. Choose **▶ YouTube** on Home. Administrators can also use **Dashboard → Plugins → Tasia YouTube Browser → Open YouTube library**.
 
 ![YouTube library in Jellyfin Web](YouTube-1.1.0.jpg)
 
-## Nowe w 1.4.0
+## Automatyczna synchronizacja od 1.5.0
+
+[Pobierz rozszerzenie 1.5.0 i sprawdź instrukcję](../tools/YouTubeChannels/README.md). Po aktualizacji serwera zaktualizuj również rozszerzenie na komputerze. W Jellyfin Web wybierz **My channels → Pair browser**. Na karcie subskrypcji YouTube wklej jednorazowy kod do rozszerzenia. Synchronizacja działa po sparowaniu i co 12 godzin przy uruchomionej przeglądarce. Nie wymaga OAuth. Automatyczne usuwanie jest opcjonalne. **Disconnect browser** wycofuje dostęp i usuwa zsynchronizowane kanały, zachowując ręczne importy.
+
+## OAuth i import ręczny
 
 **Po aktualizacji** administrator otwiera ustawienia wtyczki → **Google sign-in access**, zaznacza własny profil Jellyfina oraz pozostałe osoby dopuszczone do OAuth i klika **Save Google access**. Domyślnie lista jest pusta. Zapisane połączenia są wstrzymane do czasu zaznaczenia profilu. Odznaczenie użytkownika blokuje użycie jego połączenia we wtyczce. Cofnięcie zgody w Google jest osobną czynnością. Nadal obowiązują ograniczenia projektu Google.
 
 Każdy uprawniony do wtyczki użytkownik może otworzyć **▶ YouTube → My channels** i zaimportować kanały bez OAuth. Użyj [rozszerzenia na komputerze](../tools/YouTubeChannels/README.md), pliku subscriptions.csv z Google Takeout lub wklej linki /channel/UC… po jednym w wierszu. Pojedynczy @handle wymaga klucza API serwera. Kliknij **Import privately**. Wyszukane kanały można też dodać przyciskiem **+ My channels**.
 
-Lista jest prywatna dla profilu Jellyfin. Import obejmuje do 2000 kanałów i plik do 2 MB. Otwieranie kanału pobiera ostatnie publiczne filmy z YouTube, z pamięcią podręczną do 10 minut. Nowe subskrypcje wymagają kolejnego importu. Historia, polubienia i prywatne playlisty nie są częścią CSV.
+Lista jest prywatna dla profilu Jellyfin. Import obejmuje do 2000 kanałów i plik do 2 MB. Otwieranie kanału pobiera ostatnie publiczne filmy z YouTube, z pamięcią podręczną do 10 minut. Bez włączonej synchronizacji nowe subskrypcje wymagają kolejnego importu. Historia, polubienia i prywatne playlisty nie są częścią CSV.
 
 ## Prywatna biblioteka na telefonie, Android TV i PC
 

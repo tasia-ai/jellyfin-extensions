@@ -1,35 +1,3 @@
-// Runs only after an action click. Read the channel cards rendered by YouTube.
-async function collect(){
-    if(location.origin!=='https://www.youtube.com'||location.pathname.replace(/\/$/,'')!=='/feed/channels')
-        throw Error('Open the channels page');
-    const seen=new Map(),unresolved=new Set(),top=scrollY;
-    let stable=0,last='',complete=false;
-    try{
-        for(let step=0;step<120;step++){
-            if(location.pathname.replace(/\/$/,'')!=='/feed/channels')throw Error('Page changed');
-            for(const card of document.querySelectorAll('ytd-channel-renderer,ytd-grid-channel-renderer,yt-lockup-view-model')){
-                const data=card.data?.channelRenderer||card.data||{};
-                const anchor=card.querySelector('a[href^="/channel/"],a[href^="/@"],a[href^="https://www.youtube.com/channel/"]');
-                const path=anchor?.pathname||'';
-                const id=[data.channelId,data.navigationEndpoint?.browseEndpoint?.browseId,
-                    data.contentId,card.getAttribute('channel-id'),path.split('/channel/')[1]?.split('/')[0]]
-                    .find(value=>typeof value==='string'&&/^UC[\w-]{22}$/.test(value));
-                if(!id){unresolved.add(path||card.textContent.slice(0,100));continue}
-                unresolved.delete(path);
-                const name=card.querySelector('#channel-title,#text.ytd-channel-name,.yt-lockup-metadata-view-model__title')?.textContent ||
-                    data.title?.simpleText || data.title?.runs?.[0]?.text || anchor?.textContent || id;
-                seen.set(id,String(name).replace(/\s+/g,' ').trim().slice(0,160)||id);
-            }
-            const signature=seen.size+':'+unresolved.size+':'+document.documentElement.scrollHeight;
-            stable=signature===last?stable+1:0;last=signature;
-            if(stable>=5){complete=true;break}
-            window.scrollTo(0,document.documentElement.scrollHeight);
-            await new Promise(resolve=>setTimeout(resolve,700));
-        }
-    }finally{window.scrollTo(0,top)}
-    return {rows:[...seen],skipped:unresolved.size,complete};
-}
-
 const start=document.querySelector('#start'),statusLine=document.querySelector('output'),download=document.querySelector('#download');
 start.onclick=async()=>{
     start.disabled=true;download.hidden=true;
@@ -53,3 +21,35 @@ start.onclick=async()=>{
     }catch{statusLine.textContent='Otwórz listę subskrypcji w aktywnej karcie, odśwież ją i spróbuj ponownie.'}
     finally{start.disabled=false}
 };
+
+const el=id=>document.getElementById(id);
+async function paint(){
+    const {device,message,mirror}=await chrome.storage.local.get(['device','message','mirror']);
+    el('setup').hidden=!!device;el('linked').hidden=!device;
+    el('server').textContent=device?new URL(device.base).host+' · co 12 godzin':'';
+    el('mirror').checked=!!mirror;
+    statusLine.textContent=message||'';
+}
+el('pair').onclick=async()=>{
+    try{
+        const url=new URL(el('code').value.trim());
+        if(!(/^https:$/.test(url.protocol)||(url.protocol==='http:'&&['127.0.0.1','localhost'].includes(url.hostname)))||
+           !/\/TasiaYouTube\/Api\/sync\/[a-f0-9]{32}$/i.test(url.pathname)||!/^#[a-f0-9]{48}$/i.test(url.hash)||
+           url.username||url.password||url.search)throw Error();
+        const origins=[url.protocol+'//'+url.hostname+'/*','https://www.youtube.com/*'];
+        if(!await chrome.permissions.request({origins}))return;
+        if(!confirm('Wysyłać listę kanałów do '+url.origin+'?'))return;
+        const [tab]=await chrome.tabs.query({currentWindow:true,active:true});
+        el('pair').disabled=true;
+        const code=url.hash.slice(1);url.hash='';
+        const result=await chrome.runtime.sendMessage({type:'pair',base:url.href,code,tab:tab.id});
+        if(!result.ok)statusLine.textContent=result.error;
+        else {el('code').value='';await paint()}
+    }catch{statusLine.textContent='Sprawdź kod, uprawnienia i adres Jellyfina.'}
+    finally{el('pair').disabled=false}
+};
+el('mirror').onchange=()=>chrome.storage.local.set({mirror:el('mirror').checked});
+el('now').onclick=()=>chrome.runtime.sendMessage({type:'sync'});
+el('stop').onclick=()=>chrome.runtime.sendMessage({type:'stop'});
+chrome.storage.onChanged.addListener(()=>paint());
+paint();

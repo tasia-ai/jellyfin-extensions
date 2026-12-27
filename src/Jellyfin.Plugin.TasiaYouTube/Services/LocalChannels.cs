@@ -6,7 +6,7 @@ using Microsoft.Extensions.Caching.Memory;
 
 namespace Jellyfin.Plugin.TasiaYouTube.Services;
 
-public sealed class LocalChannels : IDisposable
+public sealed partial class LocalChannels : IDisposable
 {
     public sealed record Channel(string Id,string Title);
     private readonly string _folder;
@@ -28,7 +28,7 @@ public sealed class LocalChannels : IDisposable
     private string FileFor(Guid user)=>Path.Combine(_folder,user.ToString("N")+".json");
     internal static bool Valid(string? id)=>id!=null && Regex.IsMatch(id,@"\AUC[A-Za-z0-9_-]{22}\z");
 
-    internal Channel[] List(Guid user)
+    private Channel[] Manual(Guid user)
     {
         lock(_gate)
         {
@@ -44,9 +44,9 @@ public sealed class LocalChannels : IDisposable
             throw new ArgumentException("Expected channel IDs and short titles.");
         lock(_gate)
         {
-            var channels=List(user).ToDictionary(c=>c.Id);
+            var channels=Manual(user).ToDictionary(c=>c.Id);
             var before=channels.Count;
-            if(remove!=null)channels.Remove(remove);
+            if(remove!=null){channels.Remove(remove); ForgetSynced(user,remove);}
             foreach(var entry in entries)
             {
                 if(channels.ContainsKey(entry.Id) && entry.Title==entry.Id)continue;

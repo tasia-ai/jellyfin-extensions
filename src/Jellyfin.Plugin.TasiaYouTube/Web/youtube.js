@@ -128,6 +128,39 @@ iframe{width:100%;height:auto;min-height:200px;aspect-ratio:16/9;border:none;bac
             }));
             grid.append(article);
         }
+        function syncTools(panel){
+            const area=make('div'),state=make('p','Checking automatic sync…');
+            const help=make('small','One browser per profile. Pair again to replace it. A pairing code is private and expires after 10 minutes.');
+            const output=make('input');
+            output.readOnly=true;output.hidden=true;output.setAttribute('aria-label','Private pairing code');
+            output.style.width='100%';
+            output.onclick=()=>output.select();
+            const pair=button('Pair browser',async()=>{
+                const url=new URL(client.getUrl('TasiaYouTube/Api/sync'),location.href);
+                if(url.protocol!=='https:'&&!['localhost','127.0.0.1'].includes(url.hostname))
+                    throw Error('Open Jellyfin over HTTPS to pair.');
+                const result=await api('sync','POST',{});
+                url.search='';url.pathname+='/'+result.profile;
+                output.value=url.href+'#'+result.code;
+                output.hidden=false;output.select();
+                state.textContent='Copy this private code into the extension on the YouTube subscriptions page.';
+                try{await navigator.clipboard.writeText(output.value);state.textContent='Code copied. Open YouTube subscriptions and paste it into the extension.'}catch{}
+                revoke.hidden=false;
+            });
+            const revoke=button('Disconnect browser',async()=>{
+                if(!confirm('Revoke browser access and remove synced channels? Manual imports will stay.'))return;
+                await api('sync','DELETE');
+                await load('local');
+            });
+            revoke.hidden=true;
+            area.append(make('b','Automatic sync'),state,pair,revoke,output,make('br'),help);
+            panel.append(area,make('hr'));
+            api('sync').then(s=>{
+                if(!output.hidden)return;
+                state.textContent=s.paired?'Paired · '+s.channels+' channels · '+(s.lastSync?new Date(s.lastSync).toLocaleString():'Waiting for first sync'):'Pair once to sync without CSV.';
+                revoke.hidden=!s.paired;
+            }).catch(error);
+        }
         function localTools(){
             const panel=make('section');
             panel.style.cssText='width:100%;padding:16px;background:#1a1b24;border-radius:16px';
@@ -185,6 +218,7 @@ iframe{width:100%;height:auto;min-height:200px;aspect-ratio:16/9;border:none;bac
                     if(file.files[0]===chosen)parse(text);
                 }catch(e){error(e)}
             };
+            syncTools(panel);
             panel.append(make('b','My channels · no Google sign-in required'),hint,box,file,save,preview,
                 external('Browser extension ↗','https://github.com/tasia-ai/jellyfin-extensions/tree/main/tools/YouTubeChannels'),external('Google Takeout ↗','https://takeout.google.com/'));
             options.append(panel);
