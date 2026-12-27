@@ -156,5 +156,23 @@
         "version": "1.0.2"
       }
     ]
+  },
+  {
+    "category": "General",
+    "description": "Group existing libraries on the My Media row in Jellyfin Web. Supports nested groups, custom covers, ordering and per-user tile visibility. Configure library permissions separately in Jellyfin.",
+    "guid": "47db9325-6d3c-4265-bae5-9d8bd9fc82af",
+    "name": "Tasia Library Groups",
+    "overview": "Organize My Media into clickable groups and subgroups in Jellyfin Web.",
+    "owner": "tasia-ai",
+    "versions": [
+      {
+        "changelog": "Initial release with AIO, Marty and For Older starter groups, custom artwork, user visibility and nested navigation.",
+        "checksum": "dcecbae15dccc8b80274ebc867c7e8bc",
+        "sourceUrl": "https://raw.githubusercontent.com/tasia-ai/jellyfin-extensions/main/repository/Tasia.LibraryGroups.1.0.0.zip",
+        "targetAbi": "12.4.0.0",
+        "timestamp": "2026-12-27T15:58:28Z",
+        "version": "1.0.0"
+      }
+    ]
   }
 ]

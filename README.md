@@ -1,11 +1,12 @@
 # Tasia Jellyfin Extensions
 
-Two fully functional, independent native Jellyfin plugins:
+Three independent Jellyfin plugins
 
 1. **Tasia WebDAV** - Native WebDAV client plugin for accessing media on remote WebDAV servers
 2. **Tasia YouTube Browser** - YouTube media discovery and browsing integration
+3. **[Tasia Library Groups](docs/Library-Groups.md)** - Nested My Media groups in Jellyfin Web
 
-Both plugins are installable and operational simultaneously on the same Jellyfin server without conflicts.
+![My Media groups](docs/Library-Groups.jpg)
 
 ## Repository Structure
 
@@ -14,6 +15,7 @@ Tasia.Jellyfin.Extensions/
 ├── Tasia.Jellyfin.Extensions.sln
 ├── Directory.Build.props
 ├── src/
+│   ├── Jellyfin.Plugin.TasiaGroups/      # My Media groups
 │   ├── Jellyfin.Plugin.TasiaWebDav/     # WebDAV client plugin
 │   │   ├── Configuration/
 │   │   ├── Controllers/
@@ -34,6 +36,7 @@ Tasia.Jellyfin.Extensions/
 │       ├── Storage/
 │       └── Web/
 ├── tests/
+│   ├── TasiaGroups.Tests/
 │   ├── TasiaWebDav.Tests/
 │   ├── TasiaYouTube.Tests/
 │   └── Integration.Tests/

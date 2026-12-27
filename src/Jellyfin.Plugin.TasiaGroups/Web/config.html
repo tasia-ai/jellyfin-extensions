@@ -1,0 +1,345 @@
+<div id="tgAdmin" data-role="page" class="page type-interior pluginConfigurationPage">
+<style>
+#tgAdmin{background:#0d1320;color:#ebefff;container-type:inline-size;color-scheme:dark;font:15px/1.5 system-ui,sans-serif}
+#tgAdmin *{box-sizing:border-box;min-width:0}
+#tgAdmin [hidden]{display:none!important}
+#tgAdmin .tg-wrap{max-width:1160px;margin:auto;padding:28px 24px 80px}
+#tgAdmin :is(h1,h2,h3,p){margin:0}
+#tgAdmin h1{font-size:26px;letter-spacing:-.7px}
+#tgAdmin h2{font-size:19px}
+#tgAdmin .tg-muted,#tgAdmin small{color:#acb9ce;font-size:13px;font-weight:400}
+#tgAdmin .tg-line{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+#tgAdmin .tg-between{justify-content:space-between}
+#tgAdmin :is(button,input:not([type=checkbox]),select){color:inherit;font:inherit;min-height:40px;border-radius:9px;padding:8px 12px;border:1px solid #35415a;background:#0d1627;max-width:100%}
+#tgAdmin :is(input:not([type=checkbox]),select){width:100%;margin-top:5px}
+#tgAdmin button{font-size:14px;background:#202d44;cursor:pointer;font-weight:600}
+#tgAdmin button:hover,#tgAdmin :focus-visible{outline:2px solid #9bb9ff;outline-offset:1px}
+#tgAdmin button:disabled{opacity:.42;cursor:default}
+#tgAdmin button.tg-main{background:#596bed;border-color:#8391ff;color:#fff}
+#tgAdmin .tg-danger{color:#ffa7a7;background:transparent}
+#tgAdmin .tg-logo{display:grid;place-items:center;width:45px;height:45px;border-radius:13px;background:linear-gradient(130deg,#86a5ff,#5452ce);color:white}
+#tgAdmin .tg-note{margin-top:14px;padding:10px 14px;border:1px solid #354a66;background:#192940;border-radius:10px;color:#bedaff;overflow-wrap:anywhere}
+#tgAdmin .tg-note:empty{display:none}
+#tgAdmin .tg-layout{display:grid;grid-template-columns:30% 1fr;gap:18px;margin-top:18px;align-items:start}
+#tgAdmin .tg-panel{background:#151e30;border:1px solid #2a374e;border-radius:16px;padding:18px}
+#tgAdmin .tg-section{border-top:1px solid #303c50;padding-top:16px;margin-top:16px}
+#tgAdmin .tg-fields{display:grid;grid-template-columns:1fr 1fr;gap:15px;margin-top:14px}
+#tgAdmin .tg-field{font-size:14px;font-weight:550;display:block}
+#tgAdmin input[type=checkbox]{accent-color:#788aff;width:18px;height:18px;vertical-align:middle;margin:0 6px 0 0}
+#tgAdmin .tg-poster{display:flex;flex-direction:column;justify-content:space-between;align-items:start;padding:18px;min-height:146px;border-radius:13px;background-size:cover;background-position:center;overflow-wrap:anywhere;color:white}
+#tgAdmin .tg-poster b{font-size:23px}
+#tgAdmin .tg-poster span{font-size:27px}
+#tgAdmin .tg-groups{display:grid;gap:7px;margin:14px 0;max-height:54vh;overflow:auto;padding:3px}
+#tgAdmin .tg-groups button{display:flex;align-items:center;gap:8px;width:100%;text-align:left;background:#182339;border-color:transparent;overflow-wrap:anywhere}
+#tgAdmin .tg-groups button[aria-pressed=true]{background:#26365b;border-color:#829aff}
+#tgAdmin .tg-groups small{margin-left:auto}
+#tgAdmin .tg-groups .tg-handle{cursor:grab;color:#a8b6d5}
+#tgAdmin .tg-list{display:grid;gap:7px;margin-top:10px;max-height:320px;overflow:auto}
+#tgAdmin .tg-list label{display:flex;gap:6px;align-items:center;background:#10192a;border-radius:9px;padding:10px;overflow-wrap:anywhere}
+#tgAdmin .tg-list label input{flex:none}
+#tgAdmin .tg-list small{margin-left:auto}
+#tgAdmin .tg-list button{padding:3px 8px;min-height:31px}
+#tgAdmin .tg-drag{outline:2px dashed #85dbcf!important}
+#tgAdmin .tg-space{margin-top:12px}
+#tgAdmin .tg-dangerbox{margin-top:16px;padding:12px;border:1px solid #78505b;background:#382336;border-radius:9px}
+#tgAdmin summary{cursor:pointer}
+#tgAdmin #tgColor{padding:3px;height:40px}
+@container(max-width:760px){
+#tgAdmin .tg-wrap{padding:16px 10px 60px}
+#tgAdmin .tg-layout{grid-template-columns:1fr}
+#tgAdmin .tg-groups{max-height:210px}
+#tgAdmin .tg-fields{grid-template-columns:1fr}
+#tgAdmin .tg-panel{padding:13px}
+#tgAdmin .tg-list label{flex-wrap:wrap}
+#tgAdmin h1{font-size:21px}
+}
+</style>
+<main class="tg-wrap">
+<header class="tg-line tg-between">
+<div class="tg-line"><div class="tg-logo"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M2 7l10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5"/></svg></div>
+<div><h1>Tasia Library Groups</h1><p class="tg-muted">My Media · Jellyfin Web</p></div></div>
+<div class="tg-line"><label><input id="tgEnabled" type="checkbox">Enable groups</label><button id="tgReload">Reload</button><button class="tg-main" id="tgSave" disabled>Save layout</button></div>
+</header>
+<div id="tgMessage" class="tg-note" role="status">Loading libraries…</div>
+<div class="tg-layout" id="tgLayout" hidden>
+<aside class="tg-panel">
+<div class="tg-line tg-between"><h2>Groups</h2><button id="tgAdd">+ New</button></div>
+<div id="tgTree" class="tg-groups"></div>
+<div class="tg-line"><button id="tgUp" aria-label="Move group up">↑</button><button id="tgDown" aria-label="Move group down">↓</button><button id="tgChild">+ Subgroup</button></div>
+<div class="tg-section"><button id="tgStarter">Create starter groups</button>
+<p class="tg-muted tg-space">Match AIO, Marty and For Older by name. Review the assignments before saving.</p></div>
+<p class="tg-muted tg-section">Drag a library onto a group to move it. Drag groups to reorder siblings. Use Parent group to nest them.</p>
+</aside>
+<section class="tg-panel" id="tgEmpty"><h2>Organize your home screen</h2><p class="tg-space">Create a group, then choose its libraries. Existing media stays in place. Empty groups stay hidden.</p></section>
+<section class="tg-panel" id="tgEditor" hidden>
+<div id="tgPoster" class="tg-poster"><span id="tgSymbol"></span><b id="tgTitle"></b><div id="tgCount"></div></div>
+<div class="tg-fields">
+<label class="tg-field">Group name<input id="tgName" maxlength="80" type="text"></label>
+<label class="tg-field">Parent group<select id="tgParent"></select></label>
+<label class="tg-field">Icon or emoji<input id="tgIcon" type="text" maxlength="12"></label>
+<label class="tg-field">Background color<input id="tgColor" type="color"></label>
+</div>
+<div class="tg-line tg-space"><button id="tgUpload">Choose cover</button><input id="tgFile" type="file" accept="image/jpeg,image/png,image/webp" hidden><button id="tgClear">Clear cover</button><small>JPG, PNG or WebP · 16∶9</small></div>
+<div class="tg-section"><h2>Libraries</h2>
+<p class="tg-muted">Check to assign. Uncheck to return to My Media. Each library belongs to one group.</p>
+<input type="search" id="tgFind" placeholder="Find a library" aria-label="Find a library">
+<div class="tg-list" id="tgLibraries"></div></div>
+<div class="tg-section"><label><input id="tgRestricted" type="checkbox">Show this group only to selected users</label>
+<div id="tgUsers" class="tg-list"></div>
+<p class="tg-muted tg-space">This controls the group tile and its subgroups. Libraries a user can access may still appear separately. For private content, set Dashboard → Users → Access for each library.</p></div>
+<div class="tg-line tg-between tg-section"><button class="tg-danger" id="tgDelete">Delete group</button><button class="tg-main" id="tgSaveBottom">Save layout</button></div>
+</section>
+</div>
+</main>
+<script>
+(() => {
+    const root = document.currentScript?.closest('#tgAdmin') || document.getElementById('tgAdmin');
+    const $ = id => root.querySelector('#tg' + id);
+    const node = (tag,text,cls) => {
+        const n = document.createElement(tag);
+        if (text != null) n.textContent = text;
+        if (cls) n.className = cls;
+        return n;
+    };
+    const click = (id,fn) => $(id).onclick = fn;
+    let layout, groups, users, libs, chosen, dirty = false, saving = false, drag = null, changes = 0;
+    const current = () => groups.find(g => g.id === chosen);
+    const children = id => groups.filter(g => (g.parentId || null) === id);
+    const owner = id => groups.find(g => g.libraries.includes(id));
+    const message = (s,error=false) => {
+        $('Message').textContent = s;
+        $('Message').style.color = error ? '#ffb9aa' : '';
+    };
+    function change() {
+        changes++;
+        dirty = true;
+        message('Unsaved changes · Save layout to publish.');
+    }
+    async function api(body) {
+        const response = await fetch(ApiClient.getUrl('TasiaGroups/admin'),{
+            method:body ? 'POST' : 'GET',cache:'no-store',
+            headers:{Accept:'application/json; profile="CamelCase"',Authorization:'MediaBrowser Token="' + ApiClient.accessToken() + '"','Content-Type':'application/json'},
+            body:body ? JSON.stringify(body) : undefined
+        });
+        const data = await response.json().catch(() => null);
+        if (!response.ok || !data) throw Error(data?.error || data?.title || 'Request failed (HTTP ' + response.status + ').');
+        return data;
+    }
+    function uuid() {
+        const bytes = crypto.getRandomValues(new Uint8Array(16));
+        bytes[6] = (bytes[6] & 15) | 64;
+        bytes[8] = (bytes[8] & 63) | 128;
+        return Array.from(bytes,b => b.toString(16).padStart(2,'0')).join('');
+    }
+    function create(name,parentId,icon,color) {
+        const g = {id:uuid(),parentId,name,icon,color,cover:null,libraries:[],restricted:false,users:[]};
+        groups.push(g);
+        return g;
+    }
+    function choose(id) {
+        chosen = id;
+        $('Find').value = '';
+        render();
+    }
+    function add(parent) {
+        const g = create('New group',parent,'📁','#4358a6');
+        change();choose(g.id);$('Name').select();
+    }
+    function move(array,id,delta) {
+        const index = array.indexOf(id);
+        if (index < 0 || !array[index+delta]) return;
+        array.splice(index,1);
+        array.splice(index+delta,0,id);
+    }
+    function assign(id,group) {
+        const previous = owner(id);
+        if (previous === group) return;
+        if (previous) previous.libraries = previous.libraries.filter(i => i !== id);
+        if (group) group.libraries.push(id);
+        change();render();
+    }
+    function reorder(g,other) {
+        if (!other || g === other || g.parentId !== other.parentId) return;
+        const dest = groups.indexOf(other);
+        groups.splice(groups.indexOf(g),1);
+        groups.splice(dest,0,g);
+        change();render();
+    }
+    function draggable(n,kind,id,drop) {
+        n.draggable = true;
+        n.ondragstart = e => {drag={kind,id};e.dataTransfer.setData('text/plain',id);e.dataTransfer.effectAllowed='move';};
+        n.ondragend = () => {drag=null;root.querySelectorAll('.tg-drag').forEach(x=>x.classList.remove('tg-drag'));};
+        n.ondragover = e => {if(drag){e.preventDefault();n.classList.add('tg-drag');}};
+        n.ondragleave = () => n.classList.remove('tg-drag');
+        n.ondrop = e => {e.preventDefault();n.classList.remove('tg-drag');if(drag)drop(drag);drag=null;};
+    }
+    function ordered() {
+        const result=[],stack=children(null).reverse().map(g=>[g,0]);
+        while(stack.length) {
+            const [g,depth]=stack.pop();
+            result.push([g,depth]);
+            for(const child of children(g.id).reverse()) stack.push([child,depth+1]);
+        }
+        return result;
+    }
+    function tree() {
+        $('Tree').replaceChildren();
+        for(const [g,depth] of ordered()) {
+            const b=node('button');
+            b.style.paddingLeft = (9+Math.min(depth,6)*13)+'px';
+            b.append(node('span','⠿','tg-handle'),node('span',(g.icon || '▤')+' '+g.name),node('small',String(g.libraries.length+children(g.id).length)));
+            b.setAttribute('aria-pressed',String(g.id===chosen));
+            b.onclick=()=>choose(g.id);
+            draggable(b,'group',g.id,d=>{
+                if(d.kind==='library')assign(d.id,g);
+                else reorder(groups.find(x=>x.id===d.id),g);
+            });
+            $('Tree').append(b);
+        }
+        const g=current(), siblings=g?children(g.parentId):[];
+        $('Up').disabled=!g || siblings[0]===g;
+        $('Down').disabled=!g || siblings.at(-1)===g;
+        $('Child').disabled=!g;
+    }
+    function preview() {
+        const g=current();
+        $('Poster').style.backgroundImage='linear-gradient(115deg,'+g.color+'bb,#0c1026bd)'+(g.cover?',url("'+g.cover+'")':',linear-gradient(140deg,'+g.color+',#1d2242)');
+        $('Symbol').textContent=g.icon;
+        $('Title').textContent=g.name;
+        $('Count').textContent=g.libraries.length+' libraries · '+children(g.id).length+' subgroups';
+        $('Clear').disabled=!g.cover;
+    }
+    function checkbox(container,label,checked,action) {
+        const row=node('label'), input=node('input');
+        input.type='checkbox';input.checked=checked;
+        input.onchange=()=>action(input.checked);
+        row.append(input,node('span',label));container.append(row);
+        return row;
+    }
+    function libraries() {
+        const g=current(), box=$('Libraries'), q=$('Find').value.trim().toLowerCase();
+        box.replaceChildren();
+        const all=[...g.libraries.map(id=>libs.find(l=>l.id===id)||{id,name:'Unavailable · '+id,type:'missing'}),...libs.filter(l=>!g.libraries.includes(l.id))];
+        for(const lib of all) {
+            if(!lib.name.toLowerCase().includes(q))continue;
+            const prev=owner(lib.id), mine=prev===g;
+            const row=checkbox(box,lib.name,mine,checked=>assign(lib.id,checked?g:null));
+            row.append(node('small',prev&&!mine?'Move from '+prev.name:lib.type));
+            if(mine)for(const delta of [-1,1]) {
+                const b=node('button',delta<0?'↑':'↓');
+                b.setAttribute('aria-label',(delta<0?'Move up ':'Move down ')+lib.name);
+                b.disabled=!g.libraries[g.libraries.indexOf(lib.id)+delta];
+                b.onclick=e=>{e.preventDefault();move(g.libraries,lib.id,delta);change();libraries();};
+                row.append(b);
+            }
+            draggable(row,'library',lib.id,d=>{
+                if(d.kind!=='library'||!mine||d.id===lib.id)return;
+                const pos=g.libraries.indexOf(lib.id);
+                const old=owner(d.id);
+                if(old)old.libraries=old.libraries.filter(i=>i!==d.id);
+                g.libraries.splice(pos,0,d.id);change();render();
+            });
+        }
+        if(!box.children.length)box.textContent=libs.length?'No matches.':'Create a library in Jellyfin first.';
+    }
+    function render() {
+        tree();
+        const g=current();
+        $('Editor').hidden=!g;$('Empty').hidden=!!g;
+        if(!g)return;
+        $('Name').value=g.name;$('Icon').value=g.icon;$('Color').value=g.color;
+        const excluded=new Set([g.id]);
+        $('Parent').replaceChildren(new Option('Top level',''));
+        for(const [p,depth] of ordered()){
+            if(excluded.has(p.parentId))excluded.add(p.id);
+            if(!excluded.has(p.id))$('Parent').add(new Option('› '.repeat(depth)+p.name,p.id));
+        }
+        $('Parent').value=g.parentId || '';
+        $('Restricted').checked=g.restricted;
+        $('Users').hidden=!g.restricted;
+        $('Users').replaceChildren();
+        for(const u of users)checkbox($('Users'),u.name,g.users.includes(u.id),on=>{
+            g.users=on?[...g.users,u.id]:g.users.filter(id=>id!==u.id);change();
+        });
+        preview();libraries();
+    }
+    async function load() {
+        try {
+            const data=await api();
+            layout=data.layout;groups=layout.groups;libs=data.libraries;users=data.users;
+            $('Enabled').checked=layout.enabled;
+            $('Layout').hidden=false;$('Save').disabled=false;
+            dirty=false;choose(groups[0]?.id);
+            message(layout.enabled?'Groups enabled · '+libs.length+' libraries available.':'Groups are off. Enable groups and save when you are ready.');
+        } catch(e) {message(e.message,true);}
+    }
+    async function save(){
+        if(saving||!layout)return;
+        if(groups.some(g=>!g.name.trim())){message('Give each group a name.',true);return;}
+        const version=changes;
+        saving=true;$('Save').disabled=$('SaveBottom').disabled=true;
+        try{
+            const data=await api(layout);
+            layout.revision=data.revision;
+            if(changes===version){
+                dirty=false;
+                message(layout.enabled?'Saved. Return to Home to see your groups.':'Saved. Groups are disabled.');
+                window.dispatchEvent(new Event('tasia-groups-changed'));
+            }
+        }catch(e){message(e.message,true);}
+        finally{saving=false;$('Save').disabled=$('SaveBottom').disabled=false;}
+        $('Message').scrollIntoView({block:'nearest'});
+    }
+    click('Save',save);click('SaveBottom',save);
+    click('Reload',()=>{if(!saving&&(!dirty||confirm('Discard unsaved changes?')))load();});
+    click('Add',()=>add(null));click('Child',()=>add(chosen));
+    click('Up',()=>{const g=current(),a=children(g.parentId);reorder(g,a[a.indexOf(g)-1]);});
+    click('Down',()=>{const g=current(),a=children(g.parentId);reorder(g,a[a.indexOf(g)+1]);});
+    $('Enabled').onchange=()=>{layout.enabled=$('Enabled').checked;change();};
+    $('Parent').onchange=()=>{current().parentId=$('Parent').value||null;change();render();};
+    $('Restricted').onchange=()=>{current().restricted=$('Restricted').checked;change();render();};
+    $('Find').oninput=libraries;
+    for(const id of ['Name','Icon','Color'])$(id).oninput=()=>{current()[id.toLowerCase()]=$(id).value;change();tree();preview();};
+    click('Delete',()=>{
+        const g=current();
+        if(!confirm('Delete '+g.name+'? Its subgroups move up one level. Your Jellyfin libraries stay intact.'))return;
+        for(const child of children(g.id))child.parentId=g.parentId;
+        groups.splice(groups.indexOf(g),1);change();choose(g.parentId||groups[0]?.id);
+    });
+    click('Starter',()=>{
+        const seeds=[['AIO','🎬','#3856ae',/^aio(?:\b|_)/i],['Marty','🐭','#7247b1',/^marty(?:\b|_)/i],['For Older','🔒','#954651',/^(?:for older|older)(?:\b|_)/i]];
+        for(const [name,icon,color,pattern] of seeds) {
+            let g=groups.find(v=>!v.parentId&&v.name.toLowerCase()===name.toLowerCase());
+            if(!g){
+                g=create(name,null,icon,color);
+                if(name==='For Older'){
+                    g.restricted=true;
+                    g.users=users.filter(u=>u.id.replaceAll('-','')===ApiClient.getCurrentUserId().replaceAll('-','')).map(u=>u.id);
+                }
+            }
+            for(const lib of libs)if(!owner(lib.id)&&pattern.test(lib.name))g.libraries.push(lib.id);
+        }
+        change();choose(groups[0].id);
+        message('Starter groups prepared. Review the matches and Jellyfin user access, then enable groups and save.');
+    });
+    click('Clear',()=>{current().cover=null;preview();change();});
+    click('Upload',()=>$('File').click());
+    $('File').onchange=async()=>{
+        const g=current(), file=$('File').files[0];$('File').value='';
+        if(!file)return;
+        try {
+            if(!['image/jpeg','image/webp','image/png'].includes(file.type)||file.size>10000000)throw Error('Use a JPG, PNG or WebP under 10 MB.');
+            const image=await createImageBitmap(file);
+            const canvas=node('canvas');canvas.width=640;canvas.height=360;
+            const scale=Math.max(640/image.width,360/image.height), w=image.width*scale,h=image.height*scale;
+            canvas.getContext('2d').drawImage(image,(640-w)/2,(360-h)/2,w,h);
+            image.close();
+            const cover=canvas.toDataURL('image/jpeg',.78);
+            if(cover.length>300000)throw Error('Choose a smaller cover.');
+            g.cover=cover;change();if(g===current())preview();
+        }catch(e){message(e.message,true);}
+    };
+    root.addEventListener('viewshow',()=>{if(!dirty&&!saving)load();});
+})();
+</script>
+</div>
