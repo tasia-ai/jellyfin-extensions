@@ -12,11 +12,14 @@
 <main><h1>Tasia YouTube Browser</h1>
 <button id="tyOpen" class="primary">Open YouTube library</button>
 <section><h2>Native Jellyfin library · Android, TV and PC</h2>
-<p>Create a shared YouTube library with video shortcuts. Only add public videos you have permission to stream. Jellyfin library access applies to everyone with access to this library, including users with access to all folders.</p>
+<p>Each user can play search results immediately. In Jellyfin search, type <strong>yt NASA</strong> and open Videos. Use ♥ to save privately. Link Google once in Jellyfin Web to browse subscriptions.</p>
 <label><input id="tyNative" type="checkbox"> Enable native playback with Gifted</label>
+<label><input id="tyPersonal" type="checkbox"> Show personal YouTube libraries when native playback is enabled</label>
 <p>Playback sends the video URL to yt.gifted.co.ke by default. No Google account credentials are sent. Playback depends on the provider being available.</p>
 <label>Preferred video quality <select id="tyQuality"><option value="480">480p</option><option value="720">720p</option><option value="1080">1080p</option></select></label>
 <button id="tyNativeSave">Save playback settings</button>
+<h3>Shared library · administrators only</h3>
+<p>Create a shared YouTube library with video shortcuts. Only add public videos you have permission to stream. Jellyfin library access applies to everyone with access to this library, including users with access to all folders.</p>
 <label>Public video URL<input id="tyUrl" type="url" placeholder="https://www.youtube.com/watch?v=…"></label>
 <label>Library title<input id="tyTitle" maxlength="120" placeholder="Video title"></label>
 <button id="tyProbe">Test video stream</button>
@@ -58,7 +61,7 @@ function showLast(last){
 }
 async function load(){
  const c=await api('config');
- el('Native').checked=c.nativePlayback;el('Quality').value=c.nativeQuality;
+ el('Native').checked=c.nativePlayback;el('Personal').checked=c.personalLibrary;el('Quality').value=c.nativeQuality;
  el('Auto').checked=c.automaticApiCheck;
  showLast(c.lastCheck);
  el('Enabled').checked=c.enabled;el('History').checked=c.userHistoryEnabledByDefault;
@@ -68,7 +71,7 @@ async function load(){
 function action(id,fn,target='Msg'){el(id).onclick=async()=>{try{el(id).disabled=true;await fn()}catch(e){el(target).textContent=e.message}finally{el(id).disabled=false}}}
 action('NativeSave',async()=>{
  const cfg=await api('config');
- await api('settings',{...cfg,nativePlayback:el('Native').checked,nativeQuality:+el('Quality').value});
+ await api('settings',{...cfg,personalLibrary:el('Personal').checked,nativePlayback:el('Native').checked,nativeQuality:+el('Quality').value});
  el('Result').textContent='Playback settings saved.';
 },'Result');
 action('Probe',async()=>{

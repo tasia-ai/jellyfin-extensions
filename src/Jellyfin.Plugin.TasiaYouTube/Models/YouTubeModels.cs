@@ -73,6 +73,7 @@ public class YouTubeSearchResult
 public class UserYouTubeData
 {
     public string UserId { get; set; } = string.Empty;
+    public Dictionary<string,string> FavoriteTitles { get; set; } = new();
     public Dictionary<string,string> VideoTitles { get; set; } = new();
     public List<string> FavoriteVideoIds { get; set; } = new();
     public List<string> BookmarkedVideoIds { get; set; } = new();

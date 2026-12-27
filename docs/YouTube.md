@@ -1,17 +1,28 @@
-# Tasia YouTube Browser 1.2.0
+# Tasia YouTube Browser 1.3.0
 
 Install or update **Tasia YouTube Browser** in the [Tasia Jellyfin catalog](https://raw.githubusercontent.com/tasia-ai/jellyfin-extensions/main/repository/manifest.json). Restart Jellyfin and hard-refresh its bundled web client. Choose **▶ YouTube** on Home. Administrators can also use **Dashboard → Plugins → Tasia YouTube Browser → Open YouTube library**.
 
 ![YouTube library in Jellyfin Web](YouTube-1.1.0.jpg)
 
-## Native library for Android, Android TV and desktop
+## Prywatna biblioteka na telefonie, Android TV i PC
+
+1. Administrator włącza **Enable native playback with Gifted** oraz **Show personal YouTube libraries** i zapisuje ustawienia. Do wyszukiwania po słowach potrzebny jest klucz YouTube Data API v3 na serwerze lub połączone konto Google użytkownika.
+2. W lupie Jellyfina wpisz **yt NASA**. Otwórz wynik w sekcji filmów i naciśnij **Odtwórz**. Możesz też wpisać **yt** i po spacji pełny link do filmu bez klucza API. Zwykłe wyszukiwania globalne bez prefiksu pozostają w Jellyfinie.
+3. Serce zapisuje film w **YouTube → Moje filmy** na Twoim koncie. Jeśli istnieje już wspólna biblioteka YouTube, prywatny kafelek ma nazwę **Moje YouTube**.
+4. Połącz swoje konto Google w panelu **▶ YouTube** w Jellyfin Web. Na urządzeniach zalogowanych do tego samego konta Jellyfin otwórz **Subskrypcje → kanał**, **Playlisty** lub **Polubione na YouTube**.
+
+![Prywatna biblioteka w Jellyfin Web](YouTube-Personal-1.3.0.jpg)
+
+Personal views use authenticated virtual items and direct MP4 playback without transcoding. They require playback permission, a profile without a parental rating ceiling and access to the plugin. Shared library permissions are separate. After a server restart or an expired item, reopen the folder or repeat the search to refresh the item. Saved IDs persist. The web panel still has a separate embedded player. Use the Jellyfin magnifying glass to play in the native player.
+
+## Optional shared library for Android, Android TV and desktop
 
 This optional feature is off by default. It creates a shared Jellyfin Home Videos library named **YouTube** for public videos that you are authorized to stream. Each entry is a local .strm shortcut. The original video stays remote. Normal library access permissions apply, including accounts with access to all folders. Check those permissions before publishing content. The separate web account interface remains personal.
 
 1. In Dashboard → Plugins → Tasia YouTube Browser, enable **Enable native playback with Gifted**, choose a quality and click **Save playback settings**.
 2. Enter a public video URL and a title. Use **Test video stream** to check the MP4 header and byte range support. The Google API key test is separate.
-3. Click **Add to shared YouTube library**. Alternatively, administrators can use **+ Jellyfin** on a video in the web search panel. Adding the first entry creates the library. Each new entry queues a library scan. An existing unrelated library named YouTube will never be overwritten.
-4. After the scan, open **My Media → YouTube** in Jellyfin and play the title. Native search covers indexed titles. Google search, personal subscriptions and account management remain in the web panel. Private histories and subscriptions are never published automatically.
+3. Click **Add to shared YouTube library**. Alternatively, administrators can use **+ Shared** on a video in the web search panel. Adding the first entry creates the library. Each new entry queues a library scan. An existing unrelated library named YouTube will never be overwritten.
+4. After the scan, open **My Media → YouTube** in Jellyfin and play the title. Ordinary search covers indexed titles. Use the yt prefix for online search. Private histories and subscriptions are never published automatically.
 
 ![Settings tested with a local MP4 fixture](YouTube-Native-1.2.0.jpg)
 

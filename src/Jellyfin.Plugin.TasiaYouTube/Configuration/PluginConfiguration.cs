@@ -31,6 +31,7 @@ public class PluginConfiguration : BasePluginConfiguration
     public bool IsEnabled { get; set; } = true;
     public bool AutomaticApiCheck { get; set; } = true;
     public bool NativePlayback { get; set; }
+    public bool PersonalLibrary { get; set; } = true;
     public int NativeQuality { get; set; } = 720;
 
     /// <summary>

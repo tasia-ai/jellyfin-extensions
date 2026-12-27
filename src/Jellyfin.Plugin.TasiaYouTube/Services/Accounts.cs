@@ -127,7 +127,10 @@ public sealed class Accounts : IDisposable
         finally { gate.Release(); }
     }
 
-    public async Task<object> Library(Guid user,string section,string? id,string? page,CancellationToken ct)
+    public sealed record Entry(string Id,string Title,string ThumbnailUrl,string ChannelTitle);
+    public sealed record Page(List<Entry> Items,string NextPageToken,string PrevPageToken);
+
+    public async Task<Page> Library(Guid user,string section,string? id,string? page,CancellationToken ct)
     {
         var token=await Access(user,ct) ?? throw new InvalidOperationException("Connect YouTube first.");
         if (section=="channel" && !string.IsNullOrEmpty(id))
@@ -158,9 +161,9 @@ public sealed class Accounts : IDisposable
         return JsonDocument.Parse(await response.Content.ReadAsStringAsync(ct));
     }
 
-    public static object ParseLibrary(string section,JsonElement root)
+    public static Page ParseLibrary(string section,JsonElement root)
     {
-        var items=new List<object>();
+        var items=new List<Entry>();
         foreach(var item in root.GetProperty("items").EnumerateArray())
         {
             if (!item.TryGetProperty("snippet",out var snippet)) continue;
@@ -169,9 +172,9 @@ public sealed class Accounts : IDisposable
             var id=section switch {
                 "subscriptions"=>Text(resource,"channelId"),"playlist"=>Text(resource,"videoId"),_=>Text(item,"id")
             };
-            if (id.Length>0) items.Add(new {id,v.Title,v.ThumbnailUrl,v.ChannelTitle});
+            if (id.Length>0) items.Add(new Entry(id,v.Title,v.ThumbnailUrl,v.ChannelTitle));
         }
-        return new {items,nextPageToken=Text(root,"nextPageToken"),prevPageToken=Text(root,"prevPageToken")};
+        return new Page(items,Text(root,"nextPageToken"),Text(root,"prevPageToken"));
     }
 
     public void Dispose() => _http.Dispose();

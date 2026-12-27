@@ -63,6 +63,7 @@ public class YouTubeStorage : IDisposable
     /// <summary>
     /// Saves a user's YouTube data.
     /// </summary>
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.Synchronized)]
     public void SaveUserData(UserYouTubeData data)
     {
         if (string.IsNullOrEmpty(data.UserId)) return;
@@ -72,7 +73,8 @@ public class YouTubeStorage : IDisposable
         {
             var file = GetUserDataFile(data.UserId);
             var json = JsonSerializer.Serialize(data, JsonOptions);
-            File.WriteAllText(file, json);
+            File.WriteAllText(file+".tmp",json);
+            File.Move(file+".tmp",file,true);
         }
         catch
         {
@@ -83,9 +85,11 @@ public class YouTubeStorage : IDisposable
     /// <summary>
     /// Adds a video to a user's favorites.
     /// </summary>
-    public void AddFavorite(string userId, string videoId)
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.Synchronized)]
+    public void AddFavorite(string userId, string videoId, string? title=null)
     {
         var data = LoadUserData(userId);
+        if (!string.IsNullOrEmpty(title)) data.FavoriteTitles[videoId]=title;
         if (!data.FavoriteVideoIds.Contains(videoId))
         {
             data.FavoriteVideoIds.Add(videoId);
@@ -96,10 +100,12 @@ public class YouTubeStorage : IDisposable
     /// <summary>
     /// Removes a video from a user's favorites.
     /// </summary>
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.Synchronized)]
     public void RemoveFavorite(string userId, string videoId)
     {
         var data = LoadUserData(userId);
         data.FavoriteVideoIds.Remove(videoId);
+        data.FavoriteTitles.Remove(videoId);
         SaveUserData(data);
     }
 
@@ -122,6 +128,7 @@ public class YouTubeStorage : IDisposable
     /// <summary>
     /// Adds a video to a user's bookmarks.
     /// </summary>
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.Synchronized)]
     public void AddBookmark(string userId, string videoId)
     {
         var data = LoadUserData(userId);
@@ -135,6 +142,7 @@ public class YouTubeStorage : IDisposable
     /// <summary>
     /// Removes a video from a user's bookmarks.
     /// </summary>
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.Synchronized)]
     public void RemoveBookmark(string userId, string videoId)
     {
         var data = LoadUserData(userId);
@@ -153,6 +161,7 @@ public class YouTubeStorage : IDisposable
     /// <summary>
     /// Adds a search term to a user's search history.
     /// </summary>
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.Synchronized)]
     public void AddSearchHistory(string userId, string query)
     {
         var data = LoadUserData(userId);
@@ -181,6 +190,7 @@ public class YouTubeStorage : IDisposable
     /// <summary>
     /// Clears a user's search history.
     /// </summary>
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.Synchronized)]
     public void ClearSearchHistory(string userId)
     {
         var data = LoadUserData(userId);
@@ -191,6 +201,7 @@ public class YouTubeStorage : IDisposable
     /// <summary>
     /// Sets whether history is enabled for a user.
     /// </summary>
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.Synchronized)]
     public void SetHistoryEnabled(string userId, bool enabled)
     {
         var data = LoadUserData(userId);
@@ -209,6 +220,7 @@ public class YouTubeStorage : IDisposable
     /// <summary>
     /// Records that a user opened a video.
     /// </summary>
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.Synchronized)]
     public void AddRecentlyOpened(string userId, string videoId, string? title=null)
     {
         var data = LoadUserData(userId);
@@ -237,6 +249,7 @@ public class YouTubeStorage : IDisposable
     /// <summary>
     /// Adds a saved playlist for a user.
     /// </summary>
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.Synchronized)]
     public void AddSavedPlaylist(string userId, string playlistId)
     {
         var data = LoadUserData(userId);
@@ -258,6 +271,7 @@ public class YouTubeStorage : IDisposable
     /// <summary>
     /// Deletes all data for a user (GDPR-style deletion).
     /// </summary>
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.Synchronized)]
     public void DeleteUserData(string userId)
     {
         try
@@ -268,5 +282,6 @@ public class YouTubeStorage : IDisposable
         catch { }
     }
 
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.Synchronized)]
     public void Dispose() { }
 }

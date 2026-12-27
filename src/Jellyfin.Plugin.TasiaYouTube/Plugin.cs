@@ -77,6 +77,9 @@ public sealed class Registration : IPluginServiceRegistrator
         serviceCollection.AddSingleton<YouTubeService>();
         serviceCollection.AddSingleton<NativeLibrary>();
         serviceCollection.AddSingleton<GiftedStream>();
+        serviceCollection.AddSingleton<PersonalLibrary>();
+        serviceCollection.AddScoped<PersonalFilter>();
+        serviceCollection.Configure<Microsoft.AspNetCore.Mvc.MvcOptions>(o => o.Filters.Add(new Microsoft.AspNetCore.Mvc.ServiceFilterAttribute(typeof(PersonalFilter))));
         serviceCollection.AddSingleton<ApiHealth>();
         serviceCollection.AddSingleton<YouTubeStorage>();
         serviceCollection.AddSingleton<IYouTubeAuthorization, YouTubeAuthorization>();

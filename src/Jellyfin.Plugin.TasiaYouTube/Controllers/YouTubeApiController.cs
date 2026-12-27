@@ -207,12 +207,12 @@ public class YouTubeApiController : ControllerBase
     /// Adds a video to favorites. Authenticated users only.
     /// </summary>
     [HttpPost("favorites/{videoId}")]
-    public IActionResult AddFavorite(string videoId)
+    public IActionResult AddFavorite(string videoId, [FromBody(EmptyBodyBehavior = Microsoft.AspNetCore.Mvc.ModelBinding.EmptyBodyBehavior.Allow)] string? title=null)
     {
         var userId = GetUserId();
         if (userId == null) return Unauthorized(new { error = "Authentication required." });
 
-        _storage.AddFavorite(userId, videoId);
+        _storage.AddFavorite(userId, videoId, title is { Length: <= 250 } ? title : null);
         return Ok();
     }
 
@@ -354,6 +354,7 @@ public class YouTubeApiController : ControllerBase
         return Ok(new
         {
             hasApiKey = !string.IsNullOrEmpty(_youTubeService.ApiKey),
+            personalLibrary = _plugin.Configuration.PersonalLibrary,
             nativePlayback = _plugin.Configuration.NativePlayback,
             nativeQuality = _plugin.Configuration.NativeQuality,
             canPublish = User.IsInRole("Administrator") && _plugin.Configuration.NativePlayback,
@@ -375,6 +376,7 @@ public class YouTubeApiController : ControllerBase
     {
         if (YouTubeAuthorization.GetUserId(HttpContext) == null) return Unauthorized();
         if (!_authorization.CanAdminister(HttpContext, out _)) return Forbid();
+        _plugin.Configuration.PersonalLibrary = dto.PersonalLibrary ?? _plugin.Configuration.PersonalLibrary;
         _plugin.Configuration.NativePlayback = dto.NativePlayback ?? _plugin.Configuration.NativePlayback;
         if (dto.NativeQuality is 480 or 720 or 1080) _plugin.Configuration.NativeQuality = dto.NativeQuality.Value;
         _plugin.Configuration.AutomaticApiCheck = dto.AutomaticApiCheck ?? _plugin.Configuration.AutomaticApiCheck;
@@ -427,6 +429,7 @@ public class YouTubeApiController : ControllerBase
 
 public class YouTubeSettingsDto
 {
+    public bool? PersonalLibrary { get; set; }
     public bool? NativePlayback { get; set; }
     public int? NativeQuality { get; set; }
     public bool? AutomaticApiCheck { get; set; }

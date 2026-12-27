@@ -128,9 +128,17 @@
     "guid": "e4b3653f-ABF2-4345-80D5-409EF67383FD",
     "imageUrl": "https://raw.githubusercontent.com/tasia-ai/jellyfin-extensions/main/repository/icon-youtube.png",
     "name": "Tasia YouTube Browser",
-    "overview": "Search and play videos in Jellyfin Web. Paste a video URL or search with a server API key or linked Google account. Optional read-only sign-in for subscriptions, channel uploads, liked videos and playlists. Includes local history, bookmarks and favorites.",
+    "overview": "Search with yt in Jellyfin, play MP4 with optional Gifted integration and save privately with the heart. Connect Google in Jellyfin Web for subscriptions, playlists and likes. Only administrators publish shared entries.",
     "owner": "tasia-ai",
     "versions": [
+      {
+        "changelog": "Personal YouTube views for each Jellyfin user, native yt search, subscriptions, favorites and authenticated MP4 playback. Admin shared publishing stays separate.",
+        "checksum": "0ab485b91762754950b94d9b43fe4291",
+        "sourceUrl": "https://raw.githubusercontent.com/tasia-ai/jellyfin-extensions/main/repository/Tasia.YouTube.1.3.0.zip",
+        "targetAbi": "12.4.0.0",
+        "timestamp": "2026-12-27T17:57:19Z",
+        "version": "1.3.0"
+      },
       {
         "changelog": "Optional native YouTube library for administrator-selected public videos. Gifted MP4 relay with token refresh, byte ranges, outage backoff and a stream test. Depends on provider availability.",
         "checksum": "1d71890a43faf28cfc997a376adb75d5",

@@ -101,15 +101,15 @@ iframe{width:100%;height:auto;min-height:200px;aspect-ratio:16/9;border:none;bac
             main.append(image,make('b',title),make('small',kind==='video'?v.channelTitle || 'Play video':kind==='channel'?(account.connected?'Channel videos':'Channel ↗'):'Playlist'));
             article.append(main);
             if(kind==='video'){
-                article.append(button(favorites.has(id)?'★ Saved':'☆ Favorite',async b=>{
+                article.append(button(favorites.has(id)?'♥ Saved':'♡ My YouTube',async b=>{
                     const remove=favorites.has(id);
-                    await api('favorites/'+id,remove?'DELETE':'POST');
+                    await api('favorites/'+id,remove?'DELETE':'POST',remove?undefined:title);
                     if(remove)favorites.delete(id);else favorites.add(id);
-                    b.textContent=remove?'☆ Favorite':'★ Saved';
+                    b.textContent=remove?'♡ My YouTube':'♥ Saved';
                     if(remove&&current==='favorites')article.remove();
                 }),button('Bookmark',async b=>{await api('bookmarks/'+id,'POST');b.textContent='Bookmarked'}));
             }
-            if(kind==='video' && canPublish)article.append(button('+ Jellyfin',async b=>{
+            if(kind==='video' && canPublish)article.append(button('+ Shared',async b=>{
                 if(!confirm('Share this public video in the Jellyfin YouTube library? Anyone with access to that library can see it.'))return;
                 await api('native','POST',{url:yt+'watch?v='+id,title});
                 b.textContent='Added to Jellyfin';

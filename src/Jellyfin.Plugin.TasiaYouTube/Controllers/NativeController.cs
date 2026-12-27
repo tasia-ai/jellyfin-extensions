@@ -55,13 +55,21 @@ public sealed class NativeController(Plugin plugin,NativeLibrary library,GiftedS
     {
         var ct=HttpContext.RequestAborted;
         if(!library.Permitted(id,ticket)){Response.StatusCode=404;return;}
+        await Relay(HttpContext,id,streams,plugin.Configuration.NativeQuality);
+    }
+
+    internal static async Task Relay(HttpContext context,string id,GiftedStream streams,int quality)
+    {
+        var ct=context.RequestAborted;
+        var Request=context.Request;
+        var Response=context.Response;
         RangeHeaderValue? range=null;
         var head=HttpMethods.IsHead(Request.Method);
         if(Request.Headers.ContainsKey("Range") && (!RangeHeaderValue.TryParse(Request.Headers.Range.ToString(),out range)
             || range.Unit!="bytes" || range.Ranges.Count!=1)){Response.StatusCode=416;return;}
         try
         {
-            using var source=await streams.Open(id,plugin.Configuration.NativeQuality,range,ct);
+            using var source=await streams.Open(id,quality,range,ct);
             var h=source.Content.Headers;
             if(source.StatusCode==HttpStatusCode.RequestedRangeNotSatisfiable)
             {
@@ -90,7 +98,7 @@ public sealed class NativeController(Plugin plugin,NativeLibrary library,GiftedS
         catch(Exception)
         {
             if(!Response.HasStarted) {Response.Clear(); Response.StatusCode=502;}
-            else HttpContext.Abort();
+            else context.Abort();
         }
     }
 }
