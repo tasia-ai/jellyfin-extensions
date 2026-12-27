@@ -48,44 +48,39 @@ public class WebDavSyncTask : IScheduledTask
             return;
         }
 
-        var connections = _connectionManager.GetConnections();
-        var enabled = connections.Where(c => c.IsEnabled).ToList();
-        var baseUrl = _plugin.Configuration.StreamBaseUrl;
+        var enabled = _connectionManager.GetConnections().Where(c => c.IsEnabled).ToList();
+        var failures = new List<string>();
         var count = 0;
-
         foreach (var connection in enabled)
         {
             cancellationToken.ThrowIfCancellationRequested();
-
             try
             {
-                // Refresh the root directory cache for each enabled connection.
-                await _libraryScanner.ScanDirectoryAsync(connection, "/", cancellationToken, recursive: false)
-                    .ConfigureAwait(false);
-
-                // Regenerate shortcuts for every enabled connection. New remote files
-                // then appear in the matching Jellyfin library on the next scan.
-                if (!string.IsNullOrWhiteSpace(baseUrl))
+                if (!await _strmLibrary.SyncAsync(connection, _plugin.Configuration.StreamBaseUrl, cancellationToken)
+                    .ConfigureAwait(false))
                 {
-                    await _strmLibrary.GenerateAsync(connection, baseUrl, createLibrary: true, cancellationToken)
-                        .ConfigureAwait(false);
+                    failures.Add(connection.Name);
                 }
             }
-            catch (OperationCanceledException)
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
                 throw;
             }
-            catch
+            catch (Exception ex)
             {
-                // A single connection failure must not abort the whole sync.
+                failures.Add($"{connection.Name} ({ex.Message})");
             }
 
-            count++;
-            progress.Report((double)count / Math.Max(enabled.Count, 1));
+            progress.Report(100.0 * ++count / enabled.Count);
         }
 
-        // Clean up expired cache entries.
         _libraryScanner.ClearExpiredCache();
+        if (enabled.Count == 0) progress.Report(100);
+        if (failures.Count > 0)
+        {
+            throw new InvalidOperationException("WebDAV sync failed for " + string.Join(", ", failures)
+                + ". Check connection status and Public Jellyfin URL in Tasia WebDAV settings.");
+        }
     }
 
     public IEnumerable<TaskTriggerInfo> GetDefaultTriggers()

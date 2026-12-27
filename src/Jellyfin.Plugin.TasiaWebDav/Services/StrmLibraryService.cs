@@ -142,44 +142,77 @@ public sealed class StrmLibraryService
     /// </summary>
     public bool StartJob(WebDavConnection connection, string baseUrl, bool createLibrary)
     {
-        if (_jobs.TryGetValue(connection.Id, out var existing) && existing.Running)
+        var state = TryBeginJob(connection);
+        if (state == null) return false;
+
+        _ = Task.Run(() => RunJobAsync(connection, baseUrl, createLibrary, state, CancellationToken.None));
+        return true;
+    }
+
+    internal async Task<bool> SyncAsync(WebDavConnection connection, string? baseUrl, CancellationToken token)
+    {
+        // An active manual build already performs a fresh recursive scan.
+        var state = TryBeginJob(connection);
+        if (state == null) return true;
+        return await RunJobAsync(connection, baseUrl, true, state, token).ConfigureAwait(false);
+    }
+
+    private StrmJobState? TryBeginJob(WebDavConnection connection)
+    {
+        lock (_jobs)
         {
+            _jobs.TryGetValue(connection.Id, out var previous);
+            if (previous?.Running == true) return null;
+            return _jobs[connection.Id] = new StrmJobState
+            {
+                ConnectionId = connection.Id,
+                ConnectionName = connection.Name,
+                Running = true,
+                Phase = "scanning",
+                StartedAtUtc = DateTime.UtcNow,
+                LastSuccessUtc = previous?.LastSuccessUtc,
+                FolderPath = GetConnectionFolder(connection.Id)
+            };
+        }
+    }
+
+    private async Task<bool> RunJobAsync(WebDavConnection connection, string? baseUrl,
+        bool createLibrary, StrmJobState state, CancellationToken token)
+    {
+        try
+        {
+            if (string.IsNullOrWhiteSpace(baseUrl))
+            {
+                throw new InvalidOperationException("Set Public Jellyfin URL in Tasia WebDAV settings or use Add to Jellyfin once.");
+            }
+
+            var result = await GenerateAsync(connection, baseUrl, createLibrary, token, state, applyCache: false)
+                .ConfigureAwait(false);
+            token.ThrowIfCancellationRequested();
+            if (result.Failed > 0) state.ErrorMessage ??= $"{result.Failed} file(s) failed. Check the Jellyfin log.";
+            return state.ErrorMessage == null;
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested)
+        {
+            state.ErrorMessage = "Sync cancelled.";
+            throw;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Library build failed for WebDAV connection {Connection}", connection.Name);
+            state.ErrorMessage ??= ex.Message;
             return false;
         }
-
-        var state = new StrmJobState
+        finally
         {
-            ConnectionId = connection.Id,
-            ConnectionName = connection.Name,
-            Running = true,
-            Phase = "scanning",
-            StartedAtUtc = DateTime.UtcNow,
-            FolderPath = GetConnectionFolder(connection.Id)
-        };
-
-        _jobs[connection.Id] = state;
-
-        _ = Task.Run(async () =>
-        {
-            try
+            lock (_jobs)
             {
-                await GenerateAsync(connection, baseUrl, createLibrary, CancellationToken.None, state, applyCache: false)
-                    .ConfigureAwait(false);
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "Background library build failed for WebDAV connection {Connection}", connection.Name);
-                state.ErrorMessage ??= ex.Message;
-            }
-            finally
-            {
-                state.Running = false;
                 state.CompletedAtUtc = DateTime.UtcNow;
+                if (state.ErrorMessage == null) state.LastSuccessUtc = state.CompletedAtUtc;
                 state.Phase = state.ErrorMessage == null ? "done" : "error";
+                state.Running = false;
             }
-        });
-
-        return true;
+        }
     }
 
     /// <summary>
@@ -509,48 +542,53 @@ public sealed class StrmLibraryService
                 job.PhotosFound = scan.ImageFiles.Count;
             }
 
-            // Clean up shortcuts and folders that no longer exist remotely.
-            foreach (var group in groups.Keys.ToList())
+            // Never infer deletions from a partial remote listing.
+            cancellationToken.ThrowIfCancellationRequested();
+            if (scan.ErrorMessage == null && scan.FailedDirectories == 0 && failed == 0)
             {
-                var groupFolder = group.Length > 0
-                    ? Path.Combine(connectionFolder, SanitizeSegment(group))
-                    : connectionFolder;
-                RemoveStaleGeneratedFiles(groupFolder, groups[group]);
-                WriteManifest(groupFolder, connection.Id, groups[group]);
-            }
-
-            PruneEmptyDirectories(connectionFolder);
-
-            // Delete generated folders of groups that no longer exist remotely so that
-            // their Jellyfin libraries do not linger with stale items.
-            var expectedGroupFolders = new HashSet<string>(
-                groups.Keys.Select(g => Path.GetFullPath(g.Length > 0
-                    ? Path.Combine(connectionFolder, SanitizeSegment(g))
-                    : connectionFolder)),
-                StringComparer.OrdinalIgnoreCase);
-            try
-            {
-                // In single-library mode every subfolder is content (a movie or
-                // series folder), never an obsolete group folder: skip this sweep.
-                if (!connection.SingleLibrary)
+                // Clean up shortcuts and folders that no longer exist remotely.
+                foreach (var group in groups.Keys.ToList())
                 {
-                    foreach (var directory in Directory.EnumerateDirectories(connectionFolder))
+                    var groupFolder = group.Length > 0
+                        ? Path.Combine(connectionFolder, SanitizeSegment(group))
+                        : connectionFolder;
+                    RemoveStaleGeneratedFiles(groupFolder, groups[group]);
+                    WriteManifest(groupFolder, connection.Id, groups[group]);
+                }
+
+                PruneEmptyDirectories(connectionFolder);
+
+                // Delete generated folders of groups that no longer exist remotely so that
+                // their Jellyfin libraries do not linger with stale items.
+                var expectedGroupFolders = new HashSet<string>(
+                    groups.Keys.Select(g => Path.GetFullPath(g.Length > 0
+                        ? Path.Combine(connectionFolder, SanitizeSegment(g))
+                        : connectionFolder)),
+                    StringComparer.OrdinalIgnoreCase);
+                try
+                {
+                    // In single-library mode every subfolder is content (a movie or
+                    // series folder), never an obsolete group folder: skip this sweep.
+                    if (!connection.SingleLibrary)
                     {
-                        if (!expectedGroupFolders.Contains(Path.GetFullPath(directory)))
+                        foreach (var directory in Directory.EnumerateDirectories(connectionFolder))
                         {
-                            Directory.Delete(directory, recursive: true);
+                            if (!expectedGroupFolders.Contains(Path.GetFullPath(directory)))
+                            {
+                                Directory.Delete(directory, recursive: true);
+                            }
                         }
                     }
                 }
-            }
-            catch (Exception ex)
-            {
-                _logger.LogWarning(ex, "Could not remove obsolete generated folders in {Folder}", connectionFolder);
-            }
+                catch (Exception ex)
+                {
+                    _logger.LogWarning(ex, "Could not remove obsolete generated folders in {Folder}", connectionFolder);
+                }
 
-            if (effectiveCreateLibrary)
-            {
-                await RemoveShadowingLibrariesAsync(connectionFolder, expectedGroupFolders).ConfigureAwait(false);
+                if (effectiveCreateLibrary)
+                {
+                    await RemoveShadowingLibrariesAsync(connectionFolder, expectedGroupFolders).ConfigureAwait(false);
+                }
             }
 
             var libraries = new List<StrmLibraryInfo>();
@@ -1185,6 +1223,8 @@ public sealed class StrmJobState
     public DateTime StartedAtUtc { get; set; }
 
     public DateTime? CompletedAtUtc { get; set; }
+
+    public DateTime? LastSuccessUtc { get; set; }
 
     public int DirectoriesScanned { get; set; }
 

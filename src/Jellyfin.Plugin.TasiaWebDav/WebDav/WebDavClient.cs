@@ -759,6 +759,10 @@ public class WebDavClient : IDisposable
         {
             var doc = XDocument.Parse(body);
             var ns = XNamespace.Get("DAV:");
+            if (doc.Root?.Name != ns + "multistatus" || !doc.Root.Elements(ns + "response").Any())
+            {
+                throw new InvalidDataException("Expected a WebDAV multistatus directory listing.");
+            }
             var basePath = Uri.UnescapeDataString(new Uri(BuildUrl(string.Empty)).AbsolutePath).TrimEnd('/');
             var requestUri = new Uri(requestUrl);
             var requestedPath = Uri.UnescapeDataString(requestUri.AbsolutePath).TrimEnd('/');
@@ -834,9 +838,9 @@ public class WebDavClient : IDisposable
                 items.Add(item);
             }
         }
-        catch
+        catch (System.Xml.XmlException ex)
         {
-            // If parsing fails, return empty list.
+            throw new InvalidDataException("Malformed WebDAV directory listing.", ex);
         }
 
         return items;

@@ -79,6 +79,14 @@
         "targetAbi": "12.4.0.0",
         "timestamp": "2026-12-11T10:00:00Z",
         "version": "1.0.10"
+      },
+      {
+        "changelog": "## [1.0.11] - 2026-12-27\n\n- Refresh remote folders on every scheduled sync, even with a warm cache.\n- Report failed connections, missing public URL and last successful sync.\n- Keep local shortcuts and libraries during incomplete scans.\n",
+        "checksum": "4dd6d662f2e2a3edbb460eee57191a97",
+        "sourceUrl": "https://raw.githubusercontent.com/tasia-ai/jellyfin-extensions/main/repository/Tasia.WebDav.1.0.11.zip",
+        "targetAbi": "12.4.0.0",
+        "timestamp": "2026-12-27T08:11:34Z",
+        "version": "1.0.11"
       }
     ]
   },

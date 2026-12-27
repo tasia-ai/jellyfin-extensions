@@ -63,8 +63,9 @@
             <label><input type="checkbox" id="bgSync" checked /> Enable background sync</label>
         </div>
         <div>
-            <label>Sync interval (minutes)</label>
+            <label>Default sync interval (minutes)</label>
             <input type="number" id="syncInterval" value="120" min="15" />
+            <p class="small">Change existing triggers in Dashboard → Scheduled Tasks → Tasia WebDAV Sync.</p>
         </div>
         <div>
             <label>Public Jellyfin URL (used in generated links)</label>
@@ -316,6 +317,17 @@
                 libCell.textContent = lib.shortcutCount + ' shortcuts, not in a library yet';
             } else {
                 libCell.textContent = 'Not added';
+            }
+            const job = lib && lib.job;
+            if (job && (job.running || job.errorMessage || job.lastSuccessUtc)) {
+                const sync = document.createElement('div');
+                sync.className = 'small';
+                const details = [];
+                if (job.running) details.push('Sync in progress');
+                if (job.errorMessage) details.push(job.errorMessage);
+                if (job.lastSuccessUtc) details.push('Last successful sync: ' + new Date(job.lastSuccessUtc).toLocaleString());
+                sync.textContent = details.join(' · ');
+                libCell.appendChild(sync);
             }
             tr.appendChild(libCell);
 
