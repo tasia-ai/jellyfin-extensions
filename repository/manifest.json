@@ -132,6 +132,14 @@
     "owner": "tasia-ai",
     "versions": [
       {
+        "changelog": "Optional native YouTube library for administrator-selected public videos. Gifted MP4 relay with token refresh, byte ranges, outage backoff and a stream test. Depends on provider availability.",
+        "checksum": "1d71890a43faf28cfc997a376adb75d5",
+        "sourceUrl": "https://raw.githubusercontent.com/tasia-ai/jellyfin-extensions/main/repository/Tasia.YouTube.1.2.0.zip",
+        "targetAbi": "12.4.0.0",
+        "timestamp": "2026-12-27T17:45:19Z",
+        "version": "1.2.0"
+      },
+      {
         "changelog": "Automatic YouTube Data API health check every 30 days with a saved server key, persistent status, opt-out and next-day retry after failure. No personal OAuth account activity.",
         "checksum": "99fd901b9bf022600c13bc1c7d2f4643",
         "sourceUrl": "https://raw.githubusercontent.com/tasia-ai/jellyfin-extensions/main/repository/Tasia.YouTube.1.1.1.zip",

@@ -53,6 +53,7 @@ iframe{width:100%;height:auto;min-height:200px;aspect-ratio:16/9;border:none;bac
         const $=q=>root.querySelector(q);
         const msg=$('#msg'),input=$('input'),grid=$('#results'),options=$('#options'),player=$('#player');
         const lifetime=new AbortController();
+        let canPublish=false;
         let generation=0, account={}, favorites=new Set(),current='search', searchTerm='', popup;
         function error(e){msg.textContent=e.message || 'Request failed.'}
         function button(label,fn){
@@ -108,6 +109,11 @@ iframe{width:100%;height:auto;min-height:200px;aspect-ratio:16/9;border:none;bac
                     if(remove&&current==='favorites')article.remove();
                 }),button('Bookmark',async b=>{await api('bookmarks/'+id,'POST');b.textContent='Bookmarked'}));
             }
+            if(kind==='video' && canPublish)article.append(button('+ Jellyfin',async b=>{
+                if(!confirm('Share this public video in the Jellyfin YouTube library? Anyone with access to that library can see it.'))return;
+                await api('native','POST',{url:yt+'watch?v='+id,title});
+                b.textContent='Added to Jellyfin';
+            }));
             grid.append(article);
         }
         async function load(section,term='',page=''){
@@ -209,6 +215,7 @@ iframe{width:100%;height:auto;min-height:200px;aspect-ratio:16/9;border:none;bac
         document.body.append(modal);modal.showModal();input.focus();
         msg.textContent='Search YouTube, paste a link or explore your library.';
         refresh().catch(e=>{input.disabled=true;$('form button').disabled=true;$('#account').disabled=true;error(e)});
+        api('config').then(cfg=>canPublish=cfg.canPublish).catch(()=>{});
         api('favorites').then(ids=>favorites=new Set(ids)).catch(error);
     };
     function home(){

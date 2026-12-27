@@ -1,8 +1,25 @@
-# Tasia YouTube Browser 1.1.1
+# Tasia YouTube Browser 1.2.0
 
 Install or update **Tasia YouTube Browser** in the [Tasia Jellyfin catalog](https://raw.githubusercontent.com/tasia-ai/jellyfin-extensions/main/repository/manifest.json). Restart Jellyfin and hard-refresh its bundled web client. Choose **▶ YouTube** on Home. Administrators can also use **Dashboard → Plugins → Tasia YouTube Browser → Open YouTube library**.
 
 ![YouTube library in Jellyfin Web](YouTube-1.1.0.jpg)
+
+## Native library for Android, Android TV and desktop
+
+This optional feature is off by default. It creates a shared Jellyfin Home Videos library named **YouTube** for public videos that you are authorized to stream. Each entry is a local .strm shortcut. The original video stays remote. Normal library access permissions apply, including accounts with access to all folders. Check those permissions before publishing content. The separate web account interface remains personal.
+
+1. In Dashboard → Plugins → Tasia YouTube Browser, enable **Enable native playback with Gifted**, choose a quality and click **Save playback settings**.
+2. Enter a public video URL and a title. Use **Test video stream** to check the MP4 header and byte range support. The Google API key test is separate.
+3. Click **Add to shared YouTube library**. Alternatively, administrators can use **+ Jellyfin** on a video in the web search panel. Adding the first entry creates the library. Each new entry queues a library scan. An existing unrelated library named YouTube will never be overwritten.
+4. After the scan, open **My Media → YouTube** in Jellyfin and play the title. Native search covers indexed titles. Google search, personal subscriptions and account management remain in the web panel. Private histories and subscriptions are never published automatically.
+
+![Settings tested with a local MP4 fixture](YouTube-Native-1.2.0.jpg)
+
+### Provider and troubleshooting
+
+Jellyfin sends the selected URL and preferred quality to [Gifted](https://yt.gifted.co.ke/) for tests and playback, including media probes. Google credentials are not forwarded. Expiring URLs are held in memory and renewed on demand. A 410 response triggers one refresh. A 429 or 503 during resolution pauses new requests for two minutes. Public providers can be unavailable, including when YouTube requests additional verification. The live provider returned 503 during release testing. A local compatible test service verified playback and byte ranges in Jellyfin Web. Android devices have not been tested.
+
+A compatible self-hosted service can be selected with the Jellyfin server environment variable TASIA_YT_ORIGIN, using an HTTPS origin without a path. Restart Jellyfin after changing it. The provider must return same-origin MP4 links. The server must have local HTTP access to its own 127.0.0.1 address. Re-add shortcuts after a Jellyfin HTTP port or base path change. Keep shortcut URLs private. Disabling native playback stops access through the plugin and leaves existing library records in place.
 
 ## Search and play
 
@@ -31,6 +48,6 @@ View the last actual API response status under **Settings** or clear **Test the 
 
 **Recently opened in Jellyfin** records videos opened through this plugin, including attempts that did not play. **Search history** contains local searches. Pause history or clear either list individually. For the full account history, use the link to [YouTube history](https://www.youtube.com/feed/history). YouTube does not provide that list through its Data API.
 
-The library runs inside Jellyfin Web. It does not create a native server library or import content into the Jellyfin catalog. Google receives search and account requests, and the browser contacts YouTube for images and playback. Treat the server data directory and backups as sensitive. The plugin stores encrypted credentials and a separate local key file under its data directory. Keep both when migrating. If credentials saved by an older version no longer work after a host change, enter them again.
+The personal account panel runs inside Jellyfin Web. Only explicitly published videos appear in the shared library. Google receives search and account requests, and the browser contacts YouTube for images and playback. Treat the server data directory and backups as sensitive. The plugin stores encrypted credentials and a separate local key file under its data directory. Keep both when migrating. If credentials saved by an older version no longer work after a host change, enter them again.
 
 [Google OAuth setup](https://developers.google.com/identity/protocols/oauth2/web-server) · [YouTube Data API history limitations](https://developers.google.com/youtube/v3/revision_history) · [YouTube embedded player](https://developers.google.com/youtube/player_parameters)

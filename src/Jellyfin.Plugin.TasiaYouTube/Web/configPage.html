@@ -11,6 +11,17 @@
 </style>
 <main><h1>Tasia YouTube Browser</h1>
 <button id="tyOpen" class="primary">Open YouTube library</button>
+<section><h2>Native Jellyfin library · Android, TV and PC</h2>
+<p>Create a shared YouTube library with video shortcuts. Only add public videos you have permission to stream. Jellyfin library access applies to everyone with access to this library, including users with access to all folders.</p>
+<label><input id="tyNative" type="checkbox"> Enable native playback with Gifted</label>
+<p>Playback sends the video URL to yt.gifted.co.ke by default. No Google account credentials are sent. Playback depends on the provider being available.</p>
+<label>Preferred video quality <select id="tyQuality"><option value="480">480p</option><option value="720">720p</option><option value="1080">1080p</option></select></label>
+<button id="tyNativeSave">Save playback settings</button>
+<label>Public video URL<input id="tyUrl" type="url" placeholder="https://www.youtube.com/watch?v=…"></label>
+<label>Library title<input id="tyTitle" maxlength="120" placeholder="Video title"></label>
+<button id="tyProbe">Test video stream</button>
+<button id="tyAdd" class="primary">Add to shared YouTube library</button>
+<output id="tyResult" role="status"></output></section>
 <section><h2>Search and playback</h2>
 <p>Paste a video link to play it. For keyword search, configure a YouTube Data API v3 key or connect a personal account.</p>
 <label>API key<input id="tyKey" type="password" autocomplete="new-password"></label>
@@ -39,7 +50,7 @@ el('Redirect').textContent=new URL(ApiClient.getUrl('TasiaYouTube/callback'),loc
 async function api(path,body){
  const res=await fetch(ApiClient.getUrl('TasiaYouTube/Api/'+path),{
  method:body?'POST':'GET',headers:{Authorization:'MediaBrowser Token="'+ApiClient.accessToken()+'"',Accept:'application/json; profile="CamelCase"','Content-Type':'application/json'},body:body?JSON.stringify(body):undefined});
- if(!res.ok)throw Error('Request failed (HTTP '+res.status+'). Check your administrator session.');
+ if(!res.ok){const e=await res.json().catch(()=>null);throw Error(e?.error || 'Request failed (HTTP '+res.status+').')}
  const text=await res.text();return text?JSON.parse(text):{};
 }
 function showLast(last){
@@ -47,6 +58,7 @@ function showLast(last){
 }
 async function load(){
  const c=await api('config');
+ el('Native').checked=c.nativePlayback;el('Quality').value=c.nativeQuality;
  el('Auto').checked=c.automaticApiCheck;
  showLast(c.lastCheck);
  el('Enabled').checked=c.enabled;el('History').checked=c.userHistoryEnabledByDefault;
@@ -54,6 +66,21 @@ async function load(){
  el('Msg').textContent=(c.hasApiKey?'API key saved':'No API key')+' · '+(c.oauthConfigured?'Google sign-in configured':'Google sign-in unavailable');
 }
 function action(id,fn,target='Msg'){el(id).onclick=async()=>{try{el(id).disabled=true;await fn()}catch(e){el(target).textContent=e.message}finally{el(id).disabled=false}}}
+action('NativeSave',async()=>{
+ const cfg=await api('config');
+ await api('settings',{...cfg,nativePlayback:el('Native').checked,nativeQuality:+el('Quality').value});
+ el('Result').textContent='Playback settings saved.';
+},'Result');
+action('Probe',async()=>{
+ el('Result').textContent='Checking MP4 and byte ranges…';
+ const r=await api('native/test',{url:el('Url').value.trim(),title:''});
+ el('Result').textContent=r.seek?'MP4 available · byte ranges supported.':'MP4 available · seeking may be limited.';
+},'Result');
+action('Add',async()=>{
+ if(!el('Url').value.trim())throw Error('Paste a video URL first.');
+ const r=await api('native',{url:el('Url').value.trim(),title:el('Title').value.trim()});
+ el('Result').textContent='Added to '+r.library+'. Open My Media after the scan finishes.';
+},'Result');
 action('Open',()=>{location.hash='/configurationpage?name=YouTube%20Browser'});
 action('Save',async()=>{
  await api('apiconfig',{apiKey:el('Key').value.trim(),clientId:el('Client').value.trim(),clientSecret:el('Secret').value.trim()});

@@ -75,6 +75,8 @@ public sealed class Registration : IPluginServiceRegistrator
         // Jellyfin constructs the registrator before it constructs the real plugin.
         serviceCollection.AddSingleton(_ => Plugin.Instance ?? throw new InvalidOperationException("YouTube plugin is not initialized."));
         serviceCollection.AddSingleton<YouTubeService>();
+        serviceCollection.AddSingleton<NativeLibrary>();
+        serviceCollection.AddSingleton<GiftedStream>();
         serviceCollection.AddSingleton<ApiHealth>();
         serviceCollection.AddSingleton<YouTubeStorage>();
         serviceCollection.AddSingleton<IYouTubeAuthorization, YouTubeAuthorization>();

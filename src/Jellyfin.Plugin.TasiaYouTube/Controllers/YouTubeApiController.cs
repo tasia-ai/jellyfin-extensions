@@ -354,6 +354,9 @@ public class YouTubeApiController : ControllerBase
         return Ok(new
         {
             hasApiKey = !string.IsNullOrEmpty(_youTubeService.ApiKey),
+            nativePlayback = _plugin.Configuration.NativePlayback,
+            nativeQuality = _plugin.Configuration.NativeQuality,
+            canPublish = User.IsInRole("Administrator") && _plugin.Configuration.NativePlayback,
             automaticApiCheck = _plugin.Configuration.AutomaticApiCheck,
             lastCheck = _health.Last(),
             oauthConfigured = _accounts.Configured,
@@ -372,6 +375,8 @@ public class YouTubeApiController : ControllerBase
     {
         if (YouTubeAuthorization.GetUserId(HttpContext) == null) return Unauthorized();
         if (!_authorization.CanAdminister(HttpContext, out _)) return Forbid();
+        _plugin.Configuration.NativePlayback = dto.NativePlayback ?? _plugin.Configuration.NativePlayback;
+        if (dto.NativeQuality is 480 or 720 or 1080) _plugin.Configuration.NativeQuality = dto.NativeQuality.Value;
         _plugin.Configuration.AutomaticApiCheck = dto.AutomaticApiCheck ?? _plugin.Configuration.AutomaticApiCheck;
         _plugin.Configuration.IsEnabled = dto.Enabled ?? _plugin.Configuration.IsEnabled;
         _plugin.Configuration.MetadataCacheExpirationMinutes = dto.CacheExpirationMinutes ?? 1440;
@@ -422,6 +427,8 @@ public class YouTubeApiController : ControllerBase
 
 public class YouTubeSettingsDto
 {
+    public bool? NativePlayback { get; set; }
+    public int? NativeQuality { get; set; }
     public bool? AutomaticApiCheck { get; set; }
     public bool? Enabled { get; set; }
     public int? CacheExpirationMinutes { get; set; }

@@ -30,6 +30,8 @@ public class PluginConfiguration : BasePluginConfiguration
     /// </summary>
     public bool IsEnabled { get; set; } = true;
     public bool AutomaticApiCheck { get; set; } = true;
+    public bool NativePlayback { get; set; }
+    public int NativeQuality { get; set; } = 720;
 
     /// <summary>
     /// Gets or sets the metadata cache expiration in minutes.
