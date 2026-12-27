@@ -6,6 +6,8 @@ Three independent Jellyfin plugins
 2. **Tasia YouTube Browser** - YouTube media discovery and browsing integration
 3. **[Tasia Library Groups](docs/Library-Groups.md)** - Nested My Media groups in Jellyfin Web
 
+**[Download the YouTube Channels add-on for Chrome and Edge (1.5.0 ZIP)](https://raw.githubusercontent.com/tasia-ai/jellyfin-extensions/main/repository/Tasia.YouTube.Channels.1.5.0.zip)** · [Installation and automatic sync](#youtube-channels-browser-add-on)
+
 ![My Media groups](docs/Library-Groups.jpg)
 
 ## Repository Structure
@@ -35,6 +37,7 @@ Tasia.Jellyfin.Extensions/
 │       ├── Services/
 │       ├── Storage/
 │       └── Web/
+├── tools/YouTubeChannels/               # Chrome and Edge browser add-on
 ├── tests/
 │   ├── TasiaGroups.Tests/
 │   ├── TasiaWebDav.Tests/
@@ -46,7 +49,7 @@ Tasia.Jellyfin.Extensions/
 ├── repository/
 │   ├── manifest.json
 │   ├── Tasia.WebDav.1.0.0.zip
-│   └── Tasia.YouTube.1.0.0.zip
+│   └── Tasia.YouTube.1.5.0.zip
 ├── .github/workflows/
 ├── README.md
 └── LICENSE
@@ -103,11 +106,11 @@ dotnet publish src/Jellyfin.Plugin.TasiaYouTube/Jellyfin.Plugin.TasiaYouTube.csp
 # Add to your docker-compose.yml jellyfin service volumes:
 volumes:
   - ./repository/Tasia.WebDav.1.0.0.zip:/tmp/Tasia.WebDav.1.0.0.zip
-  - ./repository/Tasia.YouTube.1.0.0.zip:/tmp/Tasia.YouTube.1.0.0.zip
+  - ./repository/Tasia.YouTube.1.5.0.zip:/tmp/Tasia.YouTube.1.5.0.zip
 
 # Then in the container, extract to the plugins folder:
 # unzip /tmp/Tasia.WebDav.1.0.0.zip -d /config/plugins/TasiaWebDav/
-# unzip /tmp/Tasia.YouTube.1.0.0.zip -d /config/plugins/TasiaYouTube/
+# unzip /tmp/Tasia.YouTube.1.5.0.zip -d /config/plugins/TasiaYouTube/
 ```
 
 ## Configuration
@@ -125,6 +128,21 @@ volumes:
 Open **▶ YouTube** on Jellyfin Web Home. Paste a video link, configure an API key for search or connect a personal Google account for subscriptions, liked videos and playlists.
 
 [Setup, account linking and history](docs/YouTube.md)
+
+### YouTube Channels browser add-on
+
+[Download the add-on ZIP](https://raw.githubusercontent.com/tasia-ai/jellyfin-extensions/main/repository/Tasia.YouTube.Channels.1.5.0.zip) · [Source and Polish instructions](tools/YouTubeChannels/README.md)
+
+Sync your YouTube subscriptions to **My channels** on your own Jellyfin profile without importing CSV files each time. Install **Tasia YouTube Browser 1.5.0** on the server first. Install and update the browser add-on separately on a desktop computer.
+
+1. Extract the add-on ZIP. Open `chrome://extensions` in Chrome or `edge://extensions` in Edge. Enable **Developer mode**, choose **Load unpacked** and select the folder containing `manifest.json`.
+2. Sign in to Jellyfin Web over HTTPS. Open **▶ YouTube → My channels → Pair browser**. Copy the private, single-use code. It expires after 10 minutes.
+3. Open [YouTube subscriptions](https://www.youtube.com/feed/channels) in the same browser profile. Check the YouTube account, open the add-on, paste the code and select **Połącz i synchronizuj**. Check the server address before confirming.
+4. Reopen **My channels** in Jellyfin Web. With personal libraries and native playback enabled, the same channels appear under **YouTube → Moje kanały** on your phone and TV.
+
+The add-on syncs immediately and every 12 hours while the browser is running. It opens a temporary YouTube tab and sends channel names and IDs to your paired Jellyfin server. YouTube login cookies stay in the browser. Use a separate browser profile per person. Pairing another browser replaces the previous pairing.
+
+By default, sync adds channels and updates names. Optional removal requires two complete scans at least six hours apart. **Disconnect browser** in Jellyfin revokes access and clears synced channels. Manual imports remain.
 
 ## Plugin Independence
 
