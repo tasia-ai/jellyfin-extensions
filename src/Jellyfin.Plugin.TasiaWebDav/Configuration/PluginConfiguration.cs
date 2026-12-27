@@ -131,7 +131,11 @@ public class WebDavConnection
         {
             var scheme = UseHttps ? "https" : "http";
             var portPart = Port == (UseHttps ? 443 : 80) ? string.Empty : $":{Port}";
-            return $"{scheme}://{ServerUrl}{portPart}";
+            var slash = ServerUrl.IndexOf('/');
+            var host = slash < 0 ? ServerUrl : ServerUrl[..slash];
+            var path = slash < 0 ? string.Empty : ServerUrl[slash..];
+            if (host.LastIndexOf(':') > host.LastIndexOf(']')) portPart = string.Empty;
+            return $"{scheme}://{host}{portPart}{path}";
         }
     }
 }

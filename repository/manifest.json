@@ -103,6 +103,14 @@
         "targetAbi": "12.4.0.0",
         "timestamp": "2026-12-27T09:21:12Z",
         "version": "1.0.13"
+      },
+      {
+        "changelog": "## [1.0.14] - 2026-12-27\n\n- Responsive connection dashboard with live files, folder navigation, sync status and a separate global settings tab.\n- Test a draft before saving. Only relevant login fields are shown.\n- Parse full endpoint URLs with custom ports and require fresh credentials for a new origin.\n",
+        "checksum": "7b22d76d40cda36a73588e89f2d8c753",
+        "sourceUrl": "https://raw.githubusercontent.com/tasia-ai/jellyfin-extensions/main/repository/Tasia.WebDav.1.0.14.zip",
+        "targetAbi": "12.4.0.0",
+        "timestamp": "2026-12-27T09:41:36Z",
+        "version": "1.0.14"
       }
     ]
   },

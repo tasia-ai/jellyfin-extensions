@@ -107,7 +107,7 @@ public class WebDavApiController : ControllerBase
     /// Only administrators may create WebDAV connections.
     /// </summary>
     [HttpPost("connections")]
-    public async Task<IActionResult> SaveConnection([FromBody] WebDavConnectionDto dto)
+    public async Task<IActionResult> SaveConnection([FromBody] WebDavConnectionDto dto, [FromQuery] bool testOnly = false)
     {
         if (GetUserId() == null) return Unauthorized();
         if (!IsAdmin(HttpContext)) return Forbid();
@@ -119,25 +119,24 @@ public class WebDavApiController : ControllerBase
         var protector = _plugin.Credentials;
         var existing = dto.Id.HasValue ? _connectionManager.GetConnection(dto.Id.Value) : null;
 
-        // Accept a pasted full URL (including any WebDAV base path such as /dav).
-        var serverUrl = dto.ServerUrl.Trim();
-        var useHttps = dto.UseHttps ?? true;
-        if (serverUrl.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
-        {
-            serverUrl = serverUrl.Substring("https://".Length);
-            useHttps = true;
-        }
-        else if (serverUrl.StartsWith("http://", StringComparison.OrdinalIgnoreCase))
-        {
-            serverUrl = serverUrl.Substring("http://".Length);
-            useHttps = false;
-        }
-
-        serverUrl = serverUrl.TrimEnd('/');
-        if (serverUrl.Length == 0)
-        {
-            return BadRequest(new { error = "Server URL is required." });
-        }
+        if (dto.Id.HasValue && existing == null) return NotFound(new { error = "Connection no longer exists." });
+        var raw = dto.ServerUrl.Trim();
+        var address = raw.Contains("://", StringComparison.Ordinal) ? raw :
+            ((dto.UseHttps ?? true) ? "https://" : "http://") + raw;
+        if (!Uri.TryCreate(address, UriKind.Absolute, out var endpoint) ||
+            endpoint.Scheme is not ("http" or "https") || endpoint.UserInfo.Length != 0 ||
+            endpoint.Query.Length != 0 || endpoint.Fragment.Length != 0)
+            return BadRequest(new { error = "Use an HTTP or HTTPS address without credentials, query or fragment." });
+        var useHttps = endpoint.Scheme == "https";
+        var serverUrl = endpoint.Host + endpoint.AbsolutePath.TrimEnd('/');
+        var port = !endpoint.IsDefaultPort || raw.Contains("://", StringComparison.Ordinal) ? endpoint.Port : dto.Port ?? endpoint.Port;
+        if (port is < 1 or > 65535) return BadRequest(new { error = "Invalid port." });
+        var sameOrigin = existing != null && Uri.TryCreate(existing.EffectiveUrl, UriKind.Absolute, out var oldUri)
+            && oldUri.Scheme == endpoint.Scheme && oldUri.IdnHost == endpoint.IdnHost && oldUri.Port == port;
+        var reuse = sameOrigin ? existing : null;
+        if (existing != null && !sameOrigin && !string.IsNullOrEmpty(existing.CustomHeadersJson)
+            && existing.CustomHeadersJson == dto.CustomHeadersJson)
+            return BadRequest(new { error = "Clear or replace custom headers before changing servers." });
 
         // Optional local folder where this connection's libraries are placed,
         // like choosing media paths for a Jellyfin library.
@@ -167,16 +166,16 @@ public class WebDavApiController : ControllerBase
             Id = dto.Id ?? Guid.NewGuid(),
             Name = dto.Name,
             ServerUrl = serverUrl,
-            Port = dto.Port ?? 443,
+            Port = port,
             UseHttps = useHttps,
             RemotePath = string.IsNullOrWhiteSpace(dto.RemotePath) ? "/" : dto.RemotePath,
             AuthenticationType = dto.AuthenticationType ?? AuthType.None,
             Username = dto.Username ?? string.Empty,
-            EncryptedPassword = string.IsNullOrEmpty(dto.Password) && existing != null
-                ? existing.EncryptedPassword
+            EncryptedPassword = string.IsNullOrEmpty(dto.Password) && reuse != null
+                ? reuse.EncryptedPassword
                 : protector.Encrypt(dto.Password),
-            EncryptedBearerToken = dto.ClearBearerToken ? null : string.IsNullOrEmpty(dto.BearerToken) && existing != null
-                ? existing.EncryptedBearerToken
+            EncryptedBearerToken = dto.ClearBearerToken ? null : string.IsNullOrEmpty(dto.BearerToken) && reuse != null
+                ? reuse.EncryptedBearerToken
                 : protector.Encrypt(dto.BearerToken),
             CustomHeadersJson = dto.CustomHeadersJson,
             ConnectionTimeoutSeconds = dto.ConnectionTimeoutSeconds ?? 30,
@@ -185,6 +184,26 @@ public class WebDavApiController : ControllerBase
             LibraryFolder = libraryFolder,
             SingleLibrary = dto.SingleLibrary ?? false
         };
+
+        if (connection.AuthenticationType != AuthType.None &&
+            (string.IsNullOrEmpty(connection.Username) || string.IsNullOrEmpty(connection.EncryptedPassword)))
+            return BadRequest(new { error = "Enter the username and password for this server." });
+        if (dto.RequireBearerToken && string.IsNullOrEmpty(connection.EncryptedBearerToken))
+            return BadRequest(new { error = "Enter the bearer token for this server." });
+        if (testOnly)
+        {
+            // Use an isolated client. Do not save the draft or trigger a library scan.
+            try
+            {
+                using var client = new WebDavClient(connection, credentials: protector);
+                var timer = System.Diagnostics.Stopwatch.StartNew();
+                var items = await client.PropfindAsync("/", HttpContext.RequestAborted).ConfigureAwait(false);
+                return Ok(new { count = items.Count(i => i.FullPath.Length != 0), elapsed = timer.ElapsedMilliseconds });
+            }
+            catch (OperationCanceledException) when (HttpContext.RequestAborted.IsCancellationRequested) { throw; }
+            catch (OperationCanceledException) { return StatusCode(504, new { error = "The WebDAV request timed out." }); }
+            catch (Exception ex) { return StatusCode(502, new { error = ex.Message }); }
+        }
 
         // When the chosen library folder changed, move the generated libraries:
         // remove the Jellyfin libraries and files at the old folder first. The
@@ -520,6 +539,7 @@ public class WebDavConnectionDto
     public AuthType? AuthenticationType { get; set; }
     public string Username { get; set; } = string.Empty;
     public string Password { get; set; } = string.Empty;
+    public bool RequireBearerToken { get; set; }
     public bool ClearBearerToken { get; set; }
     public string BearerToken { get; set; } = string.Empty;
     public string CustomHeadersJson { get; set; } = string.Empty;

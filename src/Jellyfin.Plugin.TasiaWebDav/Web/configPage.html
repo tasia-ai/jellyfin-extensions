@@ -1,803 +1,496 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="utf-8" />
-    <title>Tasia WebDAV Configuration</title>
-</head>
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Tasia WebDAV</title></head>
 <body>
 <div id="tasiaWebDavConfig" data-role="page" class="page type-interior pluginConfigurationPage">
-    <style>
-        body { font-family: Segoe UI, Tahoma, Geneva, Verdana, sans-serif; margin: 20px; background: #1a1a1a; color: #eee; }
-        h1 { font-size: 1.5em; margin-bottom: 10px; color: #4da6ff; }
-        h2 { font-size: 1.2em; margin-top: 30px; color: #4da6ff; border-bottom: 1px solid #444; padding-bottom: 5px; }
-        .card { background: #252525; border: 1px solid #3a3a3a; border-radius: 6px; padding: 16px; margin-bottom: 20px; }
-        .row { display: flex; gap: 12px; flex-wrap: wrap; align-items: flex-end; }
-        label { display: block; font-size: 0.9em; margin-bottom: 4px; color: #bbb; }
-        input[type=text], input[type=password], input[type=number], select {
-            width: 220px; padding: 6px 8px; background: #333; border: 1px solid #555; color: #eee; border-radius: 4px; font-size: 0.95em;
-        }
-        select { width: 238px; }
-        input[type=checkbox] { margin-right: 6px; }
-        button { background: #4da6ff; color: #000; border: none; padding: 8px 16px; border-radius: 4px; font-weight: bold; cursor: pointer; font-size: 0.95em; }
-        button:hover { background: #6bb6ff; }
-        button.secondary { background: #555; color: #eee; }
-        button.secondary:hover { background: #666; }
-        button.danger { background: #b54545; color: #fff; }
-        button.danger:hover { background: #d9534f; }
-        button:disabled { opacity: 0.5; cursor: not-allowed; }
-        table { width: 100%; border-collapse: collapse; margin-top: 10px; }
-        th, td { text-align: left; padding: 8px; border-bottom: 1px solid #3a3a3a; }
-        th { color: #4da6ff; font-size: 0.9em; }
-        tr:hover { background: #2d2d2d; }
-        .badge { display: inline-block; padding: 2px 8px; border-radius: 10px; font-size: 0.8em; font-weight: bold; }
-        .badge.ok { background: #2d6a2d; color: #fff; }
-        .badge.bad { background: #8a2d2d; color: #fff; }
-        .badge.warn { background: #8a6d2d; color: #fff; }
-        .badge.disabled { background: #555; color: #aaa; }
-        .msg { margin-top: 10px; padding: 8px; border-radius: 4px; font-size: 0.9em; display: none; }
-        .msg.error { background: #5a2d2d; border: 1px solid #8a2d2d; color: #f4a; }
-        .msg.success { background: #2d5a2d; border: 1px solid #2d8a2d; color: #afa; }
-        .msg.info { background: #2d4a5a; border: 1px solid #2d6a8a; color: #aaf; }
-        .small { font-size: 0.8em; color: #888; }
-        .pathLine { word-break: break-all; }
-        .actions { white-space: nowrap; vertical-align: top; }
-        .hidden { display: none; }
-        .settings-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; margin-top: 12px; }
-    </style>
-<h1>Tasia WebDAV</h1>
-<p class="small">Access media stored on remote WebDAV servers from your Jellyfin library. If your server exposes WebDAV under a path (for example <code>/dav</code> or <code>/remote.php/dav</code>), include it in the server URL.</p>
-
-<div class="card">
-    <h2>Global Settings</h2>
-    <div class="settings-grid">
-        <div>
-            <label>Cache expiration (minutes)</label>
-            <input type="number" id="cacheExpiration" value="60" min="5" />
-        </div>
-        <div>
-            <label>Max temp cache size (MB)</label>
-            <input type="number" id="maxTempCache" value="1024" min="100" />
-        </div>
-        <div>
-            <label style="display:block;margin-bottom:4px">Background synchronization</label>
-            <label><input type="checkbox" id="bgSync" checked /> Enable background sync</label>
-        </div>
-        <div>
-            <label>Default sync interval (minutes)</label>
-            <input type="number" id="syncInterval" value="120" min="15" />
-            <p class="small">Change existing triggers in Dashboard → Scheduled Tasks → Tasia WebDAV Sync.</p>
-        </div>
-        <div>
-            <label>Public Jellyfin URL (used in generated links)</label>
-            <input type="text" id="streamBaseUrl" placeholder="https://jellyfin.example.com" />
-        </div>
-        <div>
-            <label style="display:block;margin-bottom:4px">Photo libraries</label>
-            <label><input type="checkbox" id="downloadPhotos" checked /> Download photos locally</label>
-            <p class="small">Jellyfin cannot show photos through .strm shortcuts, so photo files are copied to the server. Disable this to save disk space (photo libraries then stay empty).</p>
-        </div>
-        <div>
-            <label>Max downloaded photos per connection (MB)</label>
-            <input type="number" id="photoLimitMb" value="1024" min="0" />
-            <p class="small">Photos beyond this total size per connection are skipped, so a huge photo folder cannot fill the drive. 0 = unlimited. The server always keeps some free space in reserve.</p>
-        </div>
-        <div>
-            <label style="display:block;margin-bottom:4px">Jellyfin libraries</label>
-            <label><input type="checkbox" id="createLibs" checked /> Automatically create Jellyfin libraries</label>
-            <p class="small">When off, the plugin only prepares files (.strm shortcuts and downloaded photos) in the prepared folders and you create libraries yourself in Dashboard → Libraries. Recommended for prepared directories like /media/dav_movies.</p>
-        </div>
-    </div>
-    <button onclick="saveGlobalSettings()">Save Global Settings</button>
-    <div id="globalMsg" class="msg"></div>
+<style>
+#tasiaWebDavConfig {--accent:#77e1d3;--dim:#b3c0d0;--line:#364557;--base:#131d29;--raised:#202d3d;color:#eef4fc;background:#0d1520;font:15px/1.5 system-ui,sans-serif;min-height:100vh;color-scheme:dark;container-type:inline-size}
+#tasiaWebDavConfig * {box-sizing:border-box;min-width:0}
+#tasiaWebDavConfig [hidden]{display:none!important}
+#tasiaWebDavConfig .tw {max-width:1080px;margin:auto;padding:28px 24px 70px;overflow-wrap:anywhere}
+#tasiaWebDavConfig :is(h1,h2,h3,p){margin:0}
+#tasiaWebDavConfig h1{font-size:25px;letter-spacing:-.7px}
+#tasiaWebDavConfig h2{font-size:20px;letter-spacing:-.35px}
+#tasiaWebDavConfig h3{font-size:16px;margin:18px 0 10px}
+#tasiaWebDavConfig :is(.tr,.bar){display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+#tasiaWebDavConfig .bar{justify-content:space-between}
+#tasiaWebDavConfig .logo{background:#183938;color:var(--accent);border-radius:13px;padding:10px;width:47px;height:47px}
+#tasiaWebDavConfig .sub,#tasiaWebDavConfig small{color:var(--dim);font-size:13px;display:block;font-weight:400}
+#tasiaWebDavConfig button,#tasiaWebDavConfig input:not([type=checkbox]),#tasiaWebDavConfig select{font:inherit;color:inherit;background:#0d1622;border:1px solid #45566b;border-radius:9px;min-height:42px;padding:9px 13px;width:100%}
+#tasiaWebDavConfig button{background:var(--raised);font-size:14px;font-weight:600;cursor:pointer;width:auto}
+#tasiaWebDavConfig button:hover{border-color:var(--accent);color:var(--accent)}
+#tasiaWebDavConfig button.primary{background:var(--accent);border-color:transparent;color:#0b2625}
+#tasiaWebDavConfig button.primary:hover{background:#aff8eb}
+#tasiaWebDavConfig button:disabled{opacity:.52;cursor:default}
+#tasiaWebDavConfig button.danger{color:#ffadae;border-color:#824e56;background:transparent}
+#tasiaWebDavConfig :focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+#tasiaWebDavConfig .panel{border:1px solid var(--line);border-radius:16px;background:var(--base);padding:22px;margin-top:18px}
+#tasiaWebDavConfig .top{background:linear-gradient(115deg,#182c38,#151f2d 68%)}
+#tasiaWebDavConfig .stats{display:grid;grid-template-columns:1fr 1fr 1fr 2fr;gap:16px;border-block:1px solid var(--line);margin:18px 0;padding:16px 0}
+#tasiaWebDavConfig .stats b{font-size:18px;font-weight:600}
+#tasiaWebDavConfig .tag{font-size:13px;border-radius:20px;background:#27384b;padding:4px 11px;color:#cad9ed}
+#tasiaWebDavConfig .ok{color:#87edc1;background:#173d35}
+#tasiaWebDavConfig .bad{color:#ffbcad;background:#462831}
+#tasiaWebDavConfig .info{color:#b4ddff;background:#183550}
+#tasiaWebDavConfig .note{padding:12px 14px;border-radius:9px;margin-top:14px}
+#tasiaWebDavConfig .note:empty{display:none}
+#tasiaWebDavConfig .tabs{display:flex;gap:10px;margin-top:18px;border-bottom:1px solid var(--line)}
+#tasiaWebDavConfig .tabs button{background:none;border:0;border-bottom:3px solid transparent;border-radius:0;color:var(--dim);padding:10px 12px}
+#tasiaWebDavConfig .tabs [aria-pressed=true]{color:var(--accent);border-color:var(--accent)}
+#tasiaWebDavConfig .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin:16px 0}
+#tasiaWebDavConfig .wide{grid-column:1/-1}
+#tasiaWebDavConfig label{font-size:14px;font-weight:550;display:block}
+#tasiaWebDavConfig label :is(input:not([type=checkbox]),select){margin-top:5px;font-weight:400;font-size:16px}
+#tasiaWebDavConfig input[type=checkbox]{accent-color:var(--accent);width:18px;height:18px;vertical-align:middle;margin:0 6px 0 0}
+#tasiaWebDavConfig details{border-top:1px solid var(--line);padding-top:14px;margin-top:16px}
+#tasiaWebDavConfig summary{cursor:pointer;color:var(--dim);font-weight:550}
+#tasiaWebDavConfig details[open] summary{margin-bottom:12px}
+#tasiaWebDavConfig .footer{border-top:1px solid var(--line);margin-top:20px;padding-top:16px}
+#tasiaWebDavConfig .trail{margin:12px 0;gap:3px}
+#tasiaWebDavConfig .trail button,#tasiaWebDavConfig td button{padding:5px 7px;background:none;border:none;color:var(--accent);text-align:left;overflow-wrap:anywhere}
+#tasiaWebDavConfig .scroll{overflow:auto;max-height:56vh;margin:12px 0}
+#tasiaWebDavConfig table{border-collapse:collapse;width:100%;font-size:14px;table-layout:fixed}
+#tasiaWebDavConfig :is(th,td){text-align:left;padding:10px;border-bottom:1px solid var(--line)}
+#tasiaWebDavConfig th{color:var(--dim);font-size:13px;background:var(--raised);position:sticky;top:0}
+#tasiaWebDavConfig th:first-child{width:42%}
+#tasiaWebDavConfig th:nth-child(2){width:14%}
+#tasiaWebDavConfig tr:hover{background:#1c2a39}
+#tasiaWebDavConfig .gap{margin-top:14px}
+@container(max-width:640px){
+ #tasiaWebDavConfig:not([data-panel=files]) #overview > :not(.bar:first-child){display:none}
+ #tasiaWebDavConfig .tw{padding:16px 10px 48px}
+ #tasiaWebDavConfig .panel{padding:14px;margin-top:12px}
+ #tasiaWebDavConfig .stats{grid-template-columns:1fr 1fr;gap:10px}
+ #tasiaWebDavConfig .stats b{font-size:15px}
+ #tasiaWebDavConfig .grid{grid-template-columns:1fr}
+ #tasiaWebDavConfig .tabs{gap:0}
+ #tasiaWebDavConfig .tabs button{padding:9px 7px;flex:1}
+ #tasiaWebDavConfig .actions button{flex:1 1 auto}
+ #tasiaWebDavConfig :is(td,th):nth-child(2),#tasiaWebDavConfig :is(td,th):nth-child(3){display:none}
+ #tasiaWebDavConfig th:first-child{width:60%}
+ #tasiaWebDavConfig :is(th,td){padding:7px 4px}
+ #tasiaWebDavConfig h1{font-size:21px}
+ #tasiaWebDavConfig .logo{width:38px;height:38px;padding:7px}
+}
+</style>
+<main class="tw">
+<header class="bar"><div class="tr">
+<svg class="logo" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17H6a5 5 0 1 1 .8-9.9A6.2 6.2 0 0 1 18.7 9a4 4 0 0 1-.7 8h-1M12 21V10m-4 4 4-4 4 4"/></svg>
+<div><h1>Tasia WebDAV</h1><small>Jellyfin plugin · 1.0.14</small></div></div>
+<button id="add">+ Add connection</button></header>
+<div id="globalMsg" role="status" class="note info"></div>
+<div class="panel top" id="overview" hidden>
+<div class="bar"><select id="picker" style="flex:1 1 200px;max-width:450px;font-weight:650" aria-label="Active connection"></select><span class="tag" id="health"></span></div>
+<p class="sub gap" id="url"></p>
+<div class="stats">
+<div><small>Shortcuts</small><b id="links">—</b></div><div><small>Photos</small><b id="photos">—</b></div>
+<div><small>Libraries</small><b id="libs">—</b></div><div><small>Last successful sync</small><b id="last">—</b></div>
 </div>
-
-<div class="card">
-    <h2>WebDAV Connections</h2>
-    <p class="small">Each connection represents one WebDAV server/account. The same server may be added multiple times with different credentials and directory permissions.</p>
-    <p class="small">To watch this media in Jellyfin, click <strong>Add to Jellyfin</strong>. Jellyfin 12 has no direct WebDAV library source, so the plugin generates .strm shortcuts, registers them as a normal Jellyfin library and starts a library scan.</p>
-    <button onclick="showConnectionForm()">Add Connection</button>
-    <div id="libraryMsg" class="msg"></div>
-    <table id="connectionsTable">
-        <thead>
-            <tr>
-                <th>Name</th>
-                <th>Server URL</th>
-                <th>Remote Path</th>
-                <th>Auth</th>
-                <th>Status</th>
-                <th>Jellyfin Library</th>
-                <th>Actions</th>
-            </tr>
-        </thead>
-        <tbody></tbody>
-    </table>
+<div class="bar"><div class="tr actions"><button class="primary" id="sync">Sync now</button><button id="test">Test connection</button><button id="status">Refresh status</button></div><span class="sub" id="tested"></span></div>
+<div id="testMsg" role="status" class="note info"></div><div id="libraryMsg" role="status" class="note info"></div>
+<details><summary>Library paths &amp; diagnostics</summary><div id="paths" class="sub"></div></details>
 </div>
-
-<div id="davBrowser" class="card hidden">
-    <div class="row"><h2 style="flex:1;margin:0" id="davTitle">Live WebDAV</h2>
-        <button type="button" class="secondary" id="davClose">Close</button></div>
-    <p id="davPath" class="pathLine"></p>
-    <div class="row">
-        <button type="button" class="secondary" id="davUp">↑ Up</button>
-        <button type="button" class="secondary" id="davRefresh">Refresh</button>
-        <input type="text" id="davSearch" placeholder="Filter this folder" aria-label="Filter this folder" />
-        <button type="button" id="davFind">Find</button>
-        <button type="button" id="davSync">Sync entire connection</button>
-    </div>
-    <p id="davSummary" role="status"></p>
-    <div style="overflow:auto;max-height:52vh">
-        <table><thead><tr><th>WebDAV name</th><th>Size</th><th>Modified</th><th>Jellyfin status</th></tr></thead>
-        <tbody id="davRows"></tbody></table>
-    </div>
-    <p>Missing shortcut means WebDAV lists the file but the plugin has not prepared it. Local only means the file exists locally but Jellyfin has no index entry at that path. Refresh after the Jellyfin scan finishes.</p>
-    <div class="row"><button type="button" class="secondary" id="davPrev">Previous</button>
-        <button type="button" class="secondary" id="davNext">Next</button></div>
+<nav class="tabs" aria-label="WebDAV settings"><button id="tabFiles">Browse files</button><button id="tabEdit">Connection</button><button id="tabSettings">Global settings</button></nav>
+<section id="files" class="panel" hidden>
+<div class="bar"><h2>Live WebDAV</h2><button id="refresh">Refresh folder</button></div>
+<div class="tr trail" id="crumbs"></div>
+<div class="tr"><input type="search" style="flex:1 1 145px" id="filter" placeholder="Filter this folder" aria-label="Filter this folder"><button id="find">Find</button></div>
+<div id="summary" class="gap sub" role="status"></div>
+<button id="repair" class="gap" hidden>Edit login details</button>
+<div class="scroll"><table><thead><tr><th>Name</th><th>Size</th><th>Modified</th><th>Jellyfin status</th></tr></thead><tbody id="rows"></tbody></table></div>
+<div class="bar" id="pager"><button id="prev">Previous</button><button id="next">Next</button></div>
+<details><summary>What do these statuses mean?</summary>
+<p>Missing shortcut means WebDAV lists the file but the plugin has not prepared it. Use Sync now. Local only means the file exists locally but Jellyfin has no entry at that path. Refresh the folder after Jellyfin finishes scanning.</p></details>
+</section>
+<section id="edit" class="panel" hidden>
+<div class="bar"><h2 id="editorTitle">New connection</h2><label><input id="enabled" type="checkbox" checked>Enabled</label></div>
+<div class="grid">
+<label class="wide">Connection name<input id="name" placeholder="Home media" type="text"></label>
+<label class="wide">WebDAV URL<input id="server" type="text" placeholder="https://cloud.example.com:8443/dav" autocomplete="off"><small>Include the protocol, optional port and WebDAV endpoint.</small></label>
+<label>Remote folder<input id="folder" type="text" value="/" placeholder="/Movies"></label>
+<label>Authentication<select id="auth"><option value="None">Anonymous</option><option value="Basic">Basic</option><option value="Digest">Digest</option><option value="Bearer">Bearer token</option></select></label>
+<label id="userField">Username<input id="user" type="text" autocomplete="off"></label>
+<label id="passField">Password or app password<input id="pass" type="password" autocomplete="new-password"></label>
+<label id="tokenField" class="wide">Bearer token<input id="token" type="password" autocomplete="new-password"></label>
 </div>
-
-<div id="connectionForm" class="card hidden">
-    <h2 id="formTitle">Add WebDAV Connection</h2>
-    <input type="hidden" id="editId" />
-    <div class="row">
-        <div style="flex:1">
-            <label>Connection name</label>
-            <input type="text" id="connName" placeholder="e.g. My WebDAV" />
-        </div>
-        <div style="flex:1">
-            <label>Server URL (WebDAV base path included)</label>
-            <input type="text" id="connServer" placeholder="example.com/remote.php/dav" />
-        </div>
-        <div>
-            <label>Port</label>
-            <input type="number" id="connPort" value="443" min="1" max="65535" style="width:90px" />
-        </div>
-        <div style="flex:0.8">
-            <label style="display:block;margin-bottom:4px">HTTPS</label>
-            <label><input type="checkbox" id="connHttps" checked /> Use HTTPS</label>
-        </div>
-    </div>
-    <div class="row">
-        <div style="flex:1">
-            <label>Remote base path</label>
-            <input type="text" id="connRemotePath" value="/" placeholder="/" />
-        </div>
-        <div>
-            <label style="display:block;margin-bottom:4px">Authentication</label>
-            <select id="connAuth">
-                <option value="None">Anonymous</option>
-                <option value="Bearer">Bearer token</option>
-                <option value="Basic">Basic</option>
-                <option value="Digest">Digest</option>
-            </select>
-        </div>
-        <div style="flex:1">
-            <label>Username</label>
-            <input type="text" id="connUser" placeholder="username" />
-        </div>
-        <div style="flex:1">
-            <label>Password</label>
-            <input type="password" id="connPass" placeholder="password" />
-        </div>
-    </div>
-    <div class="row">
-        <div style="flex:1">
-            <label>Bearer token (Bearer mode)</label>
-            <input type="password" id="connToken" placeholder="Bearer token" />
-        </div>
-        <div style="flex:1">
-            <label>Custom headers (JSON)</label>
-            <input type="text" id="connHeaders" placeholder='{"X-Custom":"value"}' />
-        </div>
-        <div>
-            <label>Timeout (seconds)</label>
-            <input type="number" id="connTimeout" value="30" min="5" style="width:90px" />
-        </div>
-        <div>
-            <label>Max retries</label>
-            <input type="number" id="connRetries" value="3" min="0" style="width:90px" />
-        </div>
-    </div>
-    <div class="row">
-        <div style="flex:1">
-            <label>Library folder (optional)</label>
-            <input type="text" id="connLibFolder" placeholder="Leave empty for the automatic folder" />
-            <p class="small">Local folder on the Jellyfin server where this connection's libraries are placed, like choosing a media path in Jellyfin libraries. Each top-level remote folder becomes a subfolder here. Changing it moves the libraries: shortcuts are regenerated in the new folder and the old Jellyfin libraries are removed.</p>
-        </div>
-    </div>
-    <div class="row">
-        <div style="flex:1">
-            <label><input type="checkbox" id="connSingleLib" /> Single library for this connection (prepared folder mode)</label>
-            <p class="small">Use for prepared directories like /media/dav_movies: the whole folder becomes ONE library and its subfolders are movie/series folders, not separate libraries. Without this, the plugin creates one library per top-level remote folder.</p>
-        </div>
-    </div>
-    <div class="row">
-        <button onclick="saveConnection()">Save Connection</button>
-        <button type="button" class="secondary" onclick="hideConnectionForm()">Cancel</button>
-        <button type="button" class="danger" id="deleteConnBtn" style="display:none" onclick="deleteConnection()">Delete</button>
-    </div>
-    <div id="connMsg" class="msg"></div>
-</div>
-
-<div id="testResult" class="card hidden" style="margin-top:12px">
-    <h3>Connection Test</h3>
-    <div id="testDetail"></div>
-</div>
-
-<div id="diagnosticsCard" class="card">
-    <h2>Diagnostics</h2>
-    <table id="diagnosticsTable">
-        <thead>
-            <tr><th>Name</th><th>Server</th><th>Auth</th><th>Enabled</th><th>Status</th><th>Last tested</th><th>Actions</th></tr>
-        </thead>
-        <tbody></tbody>
-    </table>
-</div>
-
+<p class="sub" id="preview"></p>
+<div class="tr gap"><button id="try">Test before saving</button><span class="sub">Checks the folder without syncing.</span></div>
+<div class="note info" role="status" id="draftMsg"></div>
+<details id="mapping"><summary>Library location &amp; grouping</summary>
+<label>Local folder on the Jellyfin server<input id="local" type="text" placeholder="Use the automatic folder"></label>
+<p class="sub">Use a dedicated folder. Changing it removes the previous generated files and library registrations.</p>
+<label class="gap"><input type="checkbox" id="single">Use one library for this connection</label>
+<p class="sub">Leave off to create a library for each top-level WebDAV folder.</p></details>
+<details id="advanced"><summary>Advanced network settings</summary><div class="grid">
+<label>Timeout in seconds<input id="timeout" type="number" min="5" required></label>
+<label>Max retries<input id="retries" type="number" min="0" required></label>
+<label class="wide">Custom headers as JSON<input type="text" id="headers" placeholder='{"X-Custom":"value"}' autocomplete="off"></label></div></details>
+<div class="tr footer actions"><button id="save" class="primary">Save connection</button><button id="cancel">Cancel</button></div>
+<div id="saveMsg" role="status" class="note info"></div>
+<details id="danger"><summary>Remove library or connection</summary><div class="tr"><button class="danger" id="remove">Remove from Jellyfin</button><button class="danger" id="delete">Delete connection</button></div></details>
+</section>
+<section class="panel" id="settings" hidden>
+<h2>Global settings</h2><p class="sub">Applies to all WebDAV connections.</p>
+<div class="grid"><label class="wide">Public Jellyfin URL<input type="text" id="stream" placeholder="https://jellyfin.example.com"><small>Used in generated playback links. Leave blank to use the current server on the next manual sync.</small></label>
+<label><input type="checkbox" id="bg">Enable scheduled sync</label>
+<label>Default interval in minutes<input type="number" id="interval" min="15" max="1440" required></label>
+<p class="wide sub">For an existing schedule, open Dashboard → Scheduled Tasks → Tasia WebDAV Sync.</p>
+<label class="wide"><input type="checkbox" id="auto">Create Jellyfin libraries automatically<small>Turn off to prepare files and add library paths yourself.</small></label></div>
+<details open><summary>Photo storage</summary><div class="grid">
+<label><input type="checkbox" id="download">Download photos locally<small>Jellyfin needs local copies to display photos.</small></label>
+<label>Limit per connection in MB<input type="number" id="limit" min="0" required><small>Use 0 for unlimited storage.</small></label></div></details>
+<details><summary>Cache</summary><div class="grid"><label>Expiration in minutes<input id="expire" type="number" min="5" required></label>
+<label>Temporary storage in MB<input id="cache" type="number" min="100" required></label></div></details>
+<div class="tr footer"><button id="saveGlobal" class="primary">Save settings</button></div><div role="status" id="settingsMsg" class="note info"></div>
+</section>
+</main>
 <script>
-        let connections = [];
-        let libraryStatuses = {};
-        let editingId = null;
-
-        // --- Jellyfin authenticated API client ---
-        // Deliberately uses fetch() instead of ApiClient.ajax: Jellyfin 12 web changed
-        // that helper (option names and result shape differ across versions; old-style
-        // { type: 'POST' } calls were silently sent as GET, so buttons did nothing).
-        // fetch with an explicit method/body and the standard MediaBrowser token
-        // header behaves the same everywhere. Results are
-        // normalized to { ok, status, json() } for all callers.
-        async function apiFetch(path, options = {}) {
-            const url = ApiClient.getUrl('TasiaWebDav/Api' + path);
-            const headers = { 'Accept': 'application/json; profile="CamelCase"', ...(options.headers || {}) };
-            const token = typeof ApiClient.accessToken === 'function' ? ApiClient.accessToken() : '';
-            if (token) headers['Authorization'] = 'MediaBrowser Token="' + token + '"';
-
-            const r = await fetch(url, {
-                method: options.method || 'GET',
-                headers,
-                body: options.body || null
-            });
-
-            if (r.status === 401) {
-                const el = document.getElementById('globalMsg') || document.getElementById('connMsg');
-                if (el) { el.textContent = 'Session expired. Please log in to Jellyfin again.'; el.className = 'msg error'; el.style.display = 'block'; }
-                throw new Error('Unauthorized');
-            }
-
-            let data = null;
-            try {
-                const text = await r.text();
-                data = text ? JSON.parse(text) : null;
-            } catch (e) {
-                data = null;
-            }
-
-            return {
-                ok: r.ok,
-                status: r.status,
-                json: async () => data
-            };
-        }
-
-        async function load() {
-            try { await loadConnections(); }
-            catch (e) { showMsg('globalMsg', 'Could not load connections: ' + (e && e.message ? e.message : e), 'error'); }
-            try { await loadGlobalSettings(); } catch (e) { /* settings are informational here */ }
-            try { await loadDiagnostics(); } catch (e) { /* diagnostics are informational here */ }
+(() => {
+    const root = document.currentScript?.closest('#tasiaWebDavConfig') || document.getElementById('tasiaWebDavConfig');
+    const el = id => root.querySelector('#' + id);
+    const val = id => el(id).value;
+    const set = (id, value) => el(id).textContent = value;
+    const click = (id, fn) => el(id).onclick = fn;
+    const stamp = date => date ? new Date(date).toLocaleString(undefined, {dateStyle:'medium',timeStyle:'short'}) : '—';
+    const mode = c => c.hasToken && c.authenticationType === 'None' ? 'Bearer' : c.authenticationType || 'None';
+    const note = (id, text = '', kind = 'info') => {
+        el(id).className = 'note ' + kind;
+        set(id, text);
+    };
+    const errorText = e => e.message || String(e);
+    const route = id => '/connections/' + encodeURIComponent(id);
+    let list = [], current, panel = 'files', dirty = false, settingsDirty = false;
+    let folder = '', offset = 0, browseSeq = 0, timer, epoch = 0, statusSeq = 0, draftSeq = 0;
+    async function api(path, method = 'GET', body) {
+        const headers = {Accept:'application/json; profile="CamelCase"'};
+        const token = ApiClient.accessToken?.();
+        if (token) headers.Authorization = 'MediaBrowser Token="' + token + '"';
+        if (body) headers['Content-Type'] = 'application/json';
+        const response = await fetch(ApiClient.getUrl('TasiaWebDav/Api' + path),
+            {method, headers, body: body ? JSON.stringify(body) : undefined, cache:'no-store'});
+        const text = await response.text();
+        let data;
+        try { data = text ? JSON.parse(text) : null; } catch { throw Error('Unexpected response from Jellyfin (HTTP ' + response.status + ').'); }
+        if (!response.ok) throw Error(data?.error || data?.title || (response.status === 401 ? 'Sign in to Jellyfin again.' : 'HTTP ' + response.status));
+        return data;
     }
-
-    async function loadConnections() {
-        const r = await apiFetch('/connections');
-        if (!r.ok) {
-            const j = await r.json().catch(() => null);
-            showMsg('globalMsg', 'Could not load connections (HTTP ' + r.status + ')' + (j && j.error ? ': ' + j.error : ''), 'error');
-            connections = [];
-            libraryStatuses = {};
-            renderConnections();
-            return;
-        }
-        connections = await r.json();
-        libraryStatuses = {};
-        await Promise.all(connections.map(async c => {
-            try {
-                const sr = await apiFetch('/connections/' + encodeURIComponent(c.id) + '/library');
-                if (sr.ok) libraryStatuses[c.id] = await sr.json();
-            } catch (e) {
-                // Status is informational only.
-            }
-        }));
-        renderConnections();
-        renderDiagnostics();
+    function button(parent, title, action) {
+        const b = document.createElement('button');
+        b.type = 'button'; b.textContent = title; b.onclick = action; parent.append(b);
     }
-
-    function renderConnections() {
-        const tbody = document.querySelector('#connectionsTable tbody');
-        tbody.innerHTML = '';
-        for (const c of connections) {
-            const tr = document.createElement('tr');
-            [c.name, c.effectiveUrl, c.remotePath, authMode(c)].forEach(value => appendCell(tr, value));
-            const statusCell = document.createElement('td');
-            const badge = document.createElement('span');
-            badge.className = 'badge ' + (c.isEnabled ? 'disabled' : 'bad');
-            badge.textContent = c.isEnabled ? 'Enabled' : 'Disabled';
-            statusCell.appendChild(badge);
-            tr.appendChild(statusCell);
-
-            const lib = libraryStatuses[c.id];
-            const libCell = document.createElement('td');
-            const libNames = lib && Array.isArray(lib.libraries) ? lib.libraries.map(l => l.name) : [];
-            if (libNames.length) {
-                const photos = (lib.libraries || []).reduce((sum, l) => sum + (l.photos || 0), 0);
-                libCell.textContent = libNames.join(', ') + ' (' + (lib.shortcutCount || 0) + ' items' +
-                    (photos ? ', ' + photos + ' photos' : '') + ')';
-                const paths = (lib.libraries || []).map(l => l.folder).filter(Boolean);
-                if (paths.length) {
-                    const pathLine = document.createElement('div');
-                    pathLine.className = 'small pathLine';
-                    pathLine.textContent = paths.join(' · ');
-                    libCell.appendChild(pathLine);
-                }
-            } else if (lib && lib.shortcutCount > 0) {
-                libCell.textContent = lib.shortcutCount + ' shortcuts, not in a library yet';
+    function view(name) {
+        panel = name; root.dataset.panel = name;
+        for (const id of ['files','edit','settings']) {
+            el(id).hidden = id !== name;
+            el('tab' + id[0].toUpperCase() + id.slice(1)).setAttribute('aria-pressed',String(id === name));
+        }
+        if (name === 'files' && current) browse(folder, offset);
+    }
+    click('tabFiles', () => view('files'));
+    click('tabEdit', () => view('edit'));
+    click('tabSettings', () => view('settings'));
+    function health(text, kind='') {
+        el('health').className = 'tag ' + kind;
+        set('health',text);
+    }
+    function tested(status, date, detail) {
+        set('tested',date ? 'Tested ' + stamp(date) : 'No test recorded');
+        health(!current.isEnabled ? 'Disabled' : status || 'Enabled', !current.isEnabled ? '' : status === 'Online' ? 'ok' : status === 'Failed' ? 'bad' : '');
+        if (detail) note('testMsg',detail,'bad');
+    }
+    async function status(poll = false) {
+        if (!current) return;
+        clearTimeout(timer);
+        const serial = ++statusSeq, id = current.id;
+        try {
+            const data = await api(route(id) + '/library');
+            if (serial !== statusSeq) return;
+            const job = data.job || {}, libs = data.libraries || [];
+            set('links',(data.shortcutCount || 0).toLocaleString());
+            set('photos',(data.photoCount || 0).toLocaleString());
+            set('libs',libs.length);
+            set('last',stamp(job.lastSuccessUtc));
+            el('paths').replaceChildren();
+            for (const line of [data.folderPath, ...libs.map(l => l.name + ' · ' + l.folder),
+                'Last test · ' + (current.lastTestStatus || 'None') + ' · ' + stamp(current.lastTestedAt),
+                'Folders scanned · ' + (job.directoriesScanned || 0) + ' · Photos skipped · ' + (job.photosSkipped || 0)]) {
+                if (line) { const p = document.createElement('p'); p.textContent = line; el('paths').append(p); }
+            }
+            el('sync').disabled = !!job.running || !current.isEnabled;
+            set('sync', job.running ? 'Syncing…' : 'Sync now');
+            if (job.running) {
+                note('libraryMsg',(job.directoriesScanned || 0) + ' folders scanned · ' + (job.mediaFound || 0) + ' media found · ' + (job.shortcutsWritten || 0) + ' shortcuts written');
+                timer = setTimeout(() => status(true),4000);
             } else {
-                libCell.textContent = 'Not added';
-            }
-            const job = lib && lib.job;
-            if (job && (job.running || job.errorMessage || job.lastSuccessUtc)) {
-                const sync = document.createElement('div');
-                sync.className = 'small';
-                const details = [];
-                if (job.running) details.push('Sync in progress');
-                if (job.errorMessage) details.push(job.errorMessage);
-                if (job.lastSuccessUtc) details.push('Last successful sync: ' + new Date(job.lastSuccessUtc).toLocaleString());
-                sync.textContent = details.join(' · ');
-                libCell.appendChild(sync);
-            }
-            tr.appendChild(libCell);
-
-            const actions = document.createElement('td');
-            actions.className = 'actions';
-            addAction(actions, 'Edit', () => editConnection(c.id));
-            addAction(actions, 'Browse WebDAV', () => {
-                browseDav(c.id);
-                dav('Browser').scrollIntoView({block: 'start'});
-            });
-            addAction(actions, 'Test', () => testConnection(c.id));
-            addAction(actions, 'Add to Jellyfin', () => buildLibrary(c.id));
-            if (lib && (libNames.length || lib.shortcutCount > 0)) {
-                addAction(actions, 'Remove from Jellyfin', () => removeLibrary(c.id));
-            }
-            addAction(actions, c.isEnabled ? 'Disable' : 'Enable', () => toggleConnection(c.id, !c.isEnabled));
-            tr.appendChild(actions);
-            tbody.appendChild(tr);
-        }
-    }
-
-    const dav = key => document.getElementById('dav' + key);
-    let davId = null, davPath = '', davOffset = 0, davRequest = 0;
-    async function browseDav(id, path = '', offset = 0) {
-        const serial = ++davRequest;
-        const connection = connections.find(c => c.id === id);
-        if (!connection) return;
-        if (davId !== id || path !== davPath) dav('Search').value = '';
-        davId = id;
-        davPath = path;
-        davOffset = offset;
-        dav('Browser').classList.remove('hidden');
-        dav('Title').textContent = 'Live WebDAV · ' + connection.name;
-        dav('Path').textContent = (connection.remotePath || '/').replace(/\/+$/, '') + '/' + path;
-        dav('Up').disabled = !path;
-        dav('Rows').replaceChildren();
-        dav('Prev').disabled = dav('Next').disabled = true;
-        dav('Summary').textContent = 'Reading directory from WebDAV…';
-        try {
-            const response = await apiFetch('/connections/' + encodeURIComponent(id) + '/browse', {
-                method: 'POST', headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({path, offset, filter: dav('Search').value})
-            });
-            const data = await response.json();
-            if (serial !== davRequest) return;
-            if (!response.ok || !data) throw new Error(data?.error || 'HTTP ' + response.status);
-            davOffset = data.offset;
-            const end = data.offset + data.rows.length;
-            dav('Summary').textContent = data.total + ' entries on WebDAV · ' +
-                (end ? (data.offset + 1) + '–' + end + ' of ' + data.matched : 'No matches') +
-                ' · ' + new Date().toLocaleTimeString();
-            dav('Prev').disabled = !data.offset;
-            dav('Next').disabled = end >= data.matched;
-            for (const item of data.rows) {
-                const tr = document.createElement('tr');
-                if (item.isCollection) {
-                    const td = document.createElement('td');
-                    addAction(td, '📁 ' + item.name, () => browseDav(id, item.fullPath));
-                    tr.appendChild(td);
-                } else appendCell(tr, item.name);
-                tr.firstChild.style.overflowWrap = 'anywhere';
-                appendCell(tr, item.isCollection || item.contentLength == null ? '—' : item.contentLength.toLocaleString() + ' B');
-                appendCell(tr, item.lastModified ? new Date(item.lastModified).toLocaleString() : '—');
-                appendCell(tr, item.status);
-                tr.lastChild.style.color = item.status === 'Indexed' ? '#87dfaf' : item.status === 'Folder' ? '' : '#f6c371';
-                dav('Rows').appendChild(tr);
+                if (job.errorMessage) note('libraryMsg',job.errorMessage,'bad');
+                else if (poll) note('libraryMsg','Sync complete. ' + (libs.length ? 'Refresh the folder after Jellyfin finishes indexing.' : 'Check the prepared folder under Library paths.'),'ok');
+                else note('libraryMsg');
+                if (poll && panel === 'files') browse(folder,offset);
             }
         } catch (e) {
-            if (serial === davRequest) dav('Summary').textContent = 'Cannot list folder: ' + e.message;
+            if (serial !== statusSeq) return;
+            note('libraryMsg','Status unavailable. ' + errorText(e),'bad');
+            el('sync').disabled = !current.isEnabled;
+            set('sync','Sync now');
         }
     }
-    dav('Close').onclick = () => { ++davRequest; davId = null; dav('Browser').classList.add('hidden'); };
-    dav('Up').onclick = () => browseDav(davId, davPath.split('/').slice(0, -1).join('/'));
-    dav('Refresh').onclick = () => browseDav(davId, davPath, davOffset);
-    dav('Find').onclick = () => browseDav(davId, davPath);
-    dav('Search').onkeydown = event => {
-        if (event.key === 'Enter') { event.preventDefault(); dav('Find').click(); }
+    function select(c) {
+        current = c;
+        ++epoch; ++statusSeq; ++browseSeq; ++draftSeq; clearTimeout(timer);
+        folder = ''; offset = 0; el('filter').value = ''; dirty = false;
+        el('overview').hidden = !c;
+        note('globalMsg');
+        el('tabFiles').disabled = !c?.isEnabled;
+        el('add').hidden = !c;
+        for (const key of ['testMsg','libraryMsg','draftMsg','saveMsg']) note(key);
+        for (const key of ['links','photos','libs','last']) set(key,'—');
+        el('paths').replaceChildren();
+        el('rows').replaceChildren();
+        editor(c);
+        if (!c) { view('edit'); return; }
+        el('picker').value = c.id;
+        set('url', (mode(c) === 'None' ? 'Anonymous' : mode(c)) + '  ·  ' + c.effectiveUrl.replace(/\/+$/,'') + '/' + (c.remotePath || '').replace(/^\/+/, ''));
+        tested(c.lastTestStatus,c.lastTestedAt,c.lastTestError);
+        set('sync','Sync now');
+        el('test').disabled = el('sync').disabled = !c.isEnabled;
+        status();
+        view(c.isEnabled ? 'files' : 'edit');
+    }
+    async function load(id) {
+        const items = await api('/connections');
+        list = items;
+        el('picker').replaceChildren(...list.map(c => new Option(c.name,c.id)));
+        select(list.find(c => c.id === id) || list[0]);
+    }
+    const discard = () => !dirty || confirm('Discard unsaved connection changes?');
+    el('picker').onchange = () => {
+        if (discard()) select(list.find(c => c.id === val('picker')));
+        else el('picker').value = current.id;
     };
-    dav('Prev').onclick = () => browseDav(davId, davPath, Math.max(0, davOffset - 100));
-    dav('Next').onclick = () => browseDav(davId, davPath, davOffset + 100);
-    dav('Sync').onclick = () => {
-        buildLibrary(davId);
-        document.getElementById('libraryMsg').scrollIntoView({block: 'center'});
-    };
-
-    function appendCell(row, value) {
-        const cell = document.createElement('td');
-        cell.textContent = value == null ? '' : String(value);
-        row.appendChild(cell);
-    }
-
-    function addAction(cell, label, action) {
-        const button = document.createElement('button');
-        button.type = 'button';
-        button.textContent = label;
-        if (label !== 'Edit') button.className = 'secondary';
-        button.addEventListener('click', action);
-        cell.appendChild(button);
-    }
-
-    async function loadDiagnostics() {
-        const r = await apiFetch('/diagnostics');
-        const diags = await r.json();
-        const tbody = document.querySelector('#diagnosticsTable tbody');
-        tbody.innerHTML = '';
-        for (const d of diags) {
-            const tr = document.createElement('tr');
-            [d.name, d.serverUrl, d.authType, d.isEnabled ? 'Yes' : 'No',
-                d.lastTestStatus || '—',
-                d.lastTestedAt ? new Date(d.lastTestedAt).toLocaleString() : '—', '']
-                .forEach(value => appendCell(tr, value));
-            tbody.appendChild(tr);
-        }
-    }
-
-    function renderDiagnostics() { loadDiagnostics(); }
-
-    function showConnectionForm() {
-        editingId = null;
-        document.getElementById('editId').value = '';
-        document.getElementById('formTitle').textContent = 'Add WebDAV Connection';
-        document.getElementById('deleteConnBtn').style.display = 'none';
-        document.getElementById('connName').value = '';
-        document.getElementById('connServer').value = '';
-        document.getElementById('connPort').value = '443';
-        document.getElementById('connHttps').checked = true;
-        document.getElementById('connRemotePath').value = '/';
-        document.getElementById('connAuth').value = 'None';
-        document.getElementById('connPass').placeholder = 'Password';
-        document.getElementById('connToken').placeholder = 'Bearer token';
-        document.getElementById('connUser').value = '';
-        document.getElementById('connPass').value = '';
-        document.getElementById('connToken').value = '';
-        document.getElementById('connHeaders').value = '';
-        document.getElementById('connTimeout').value = '30';
-        document.getElementById('connRetries').value = '3';
-        document.getElementById('connLibFolder').value = '';
-        document.getElementById('connSingleLib').checked = false;
-        document.getElementById('connMsg').style.display = 'none';
-        document.getElementById('connectionForm').classList.remove('hidden');
-    }
-
-    function hideConnectionForm() {
-        document.getElementById('connectionForm').classList.add('hidden');
-    }
-
-    function authMode(c) {
-        return c.hasToken && c.authenticationType === 'None' ? 'Bearer' : c.authenticationType || 'None';
-    }
-
-    function editConnection(id) {
-        const c = connections.find(x => x.id === id);
-        if (!c) return;
-        editingId = id;
-        document.getElementById('editId').value = id;
-        document.getElementById('formTitle').textContent = 'Edit WebDAV Connection';
-        document.getElementById('deleteConnBtn').style.display = 'inline-block';
-        document.getElementById('connName').value = c.name || '';
-        document.getElementById('connServer').value = c.serverUrl || '';
-        document.getElementById('connPort').value = c.port || 443;
-        document.getElementById('connHttps').checked = c.useHttps !== false;
-        document.getElementById('connRemotePath').value = c.remotePath || '/';
-        document.getElementById('connAuth').value = authMode(c);
-        document.getElementById('connPass').placeholder = c.hasPassword ? 'Saved · enter to replace' : 'Password';
-        document.getElementById('connToken').placeholder = c.hasToken ? 'Saved · enter to replace' : 'Bearer token';
-        document.getElementById('connUser').value = c.username || '';
-        document.getElementById('connPass').value = '';
-        document.getElementById('connToken').value = '';
-        document.getElementById('connHeaders').value = c.customHeadersJson || '';
-        document.getElementById('connTimeout').value = c.connectionTimeoutSeconds || 30;
-        document.getElementById('connRetries').value = c.maxRetryAttempts || 3;
-        document.getElementById('connLibFolder').value = c.libraryFolder || '';
-        document.getElementById('connSingleLib').checked = c.singleLibrary === true;
-        document.getElementById('connMsg').style.display = 'none';
-        document.getElementById('connectionForm').classList.remove('hidden');
-    }
-
-    async function saveConnection() {
-        const mode = document.getElementById('connAuth').value;
-        const saved = connections.find(c => c.id === editingId);
-        const conn = {
-            id: editingId || null,
-            name: document.getElementById('connName').value.trim(),
-            serverUrl: document.getElementById('connServer').value.trim(),
-            port: parseInt(document.getElementById('connPort').value) || 443,
-            useHttps: document.getElementById('connHttps').checked,
-            remotePath: document.getElementById('connRemotePath').value.trim() || '/',
-            authenticationType: mode === 'Bearer' ? 'None' : mode,
-            clearBearerToken: mode === 'None',
-            username: document.getElementById('connUser').value.trim(),
-            password: document.getElementById('connPass').value,
-            bearerToken: mode === 'Bearer' ? document.getElementById('connToken').value.trim() : '',
-            customHeadersJson: document.getElementById('connHeaders').value.trim(),
-            connectionTimeoutSeconds: parseInt(document.getElementById('connTimeout').value) || 30,
-            maxRetryAttempts: parseInt(document.getElementById('connRetries').value) || 3,
-            libraryFolder: document.getElementById('connLibFolder').value.trim() || null,
-            singleLibrary: document.getElementById('connSingleLib').checked,
-            isEnabled: true
-        };
-        if (mode === 'Bearer' && !conn.bearerToken && !saved?.hasToken) {
-            showMsg('connMsg', 'Enter the WebDAV bearer token.', 'error');
-            return;
-        }
-        if (mode !== 'Bearer' && document.getElementById('connToken').value) {
-            showMsg('connMsg', 'Select Bearer token as the authentication method or clear the token field.', 'error');
-            return;
-        }
-        if (mode === 'None' && (conn.username || conn.password) && !conn.customHeadersJson) {
-            showMsg('connMsg', 'Select Basic or Digest for username and password, or clear the login fields for anonymous access.', 'error');
-            return;
-        }
-        if ((mode === 'Basic' || mode === 'Digest') && (!conn.username || (!conn.password && !saved?.hasPassword))) {
-            showMsg('connMsg', 'Enter the WebDAV username and password.', 'error');
-            return;
-        }
-        if (!conn.name || !conn.serverUrl) {
-            showMsg('connMsg', 'Name and server URL are required.', 'error');
-            return;
-        }
-        const r = await apiFetch('/connections', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(conn)
-        });
-        if (r.ok) {
-            document.getElementById('connPass').value = '';
-            document.getElementById('connToken').value = '';
-            hideConnectionForm();
-            await loadConnections();
-        } else {
-            const j = await r.json().catch(() => ({}));
-            showMsg('connMsg', j.error || 'Failed to save connection.', 'error');
-        }
-    }
-
-    async function deleteConnection() {
-        if (!editingId) return;
-        if (!confirm('Remove this WebDAV connection? Files on the remote server will NOT be deleted.')) return;
-        const r = await apiFetch('/connections/' + encodeURIComponent(editingId), { method: 'DELETE' });
-        if (r.ok) {
-            document.getElementById('connPass').value = '';
-            document.getElementById('connToken').value = '';
-            hideConnectionForm();
-            await loadConnections();
-        } else {
-            alert('Failed to delete connection.');
-        }
-    }
-
-    async function removeLibrary(id) {
-        const conn = connections.find(x => x.id === id);
-        if (!confirm('Remove "' + (conn ? conn.name : 'this connection') + '" from Jellyfin? Shortcuts will be deleted and the library removed.')) {
-            return;
-        }
+    click('add', () => { if (discard()) select(null); });
+    click('cancel', () => { if (discard()) select(current || list[0]); });
+    click('status', () => status());
+    click('test', async () => {
+        const key = epoch;
+        el('test').disabled = true;
+        note('testMsg','Checking saved credentials…');
         try {
-            const r = await apiFetch('/connections/' + encodeURIComponent(id) + '/library', { method: 'DELETE' });
-            if (r.status >= 400) {
-                showMsg('libraryMsg', 'Could not remove the library.', 'error');
-                return;
-            }
-            showMsg('libraryMsg', 'Removed from Jellyfin. The WebDAV connection is kept.', 'success');
-            await loadConnections();
-        } catch (e) {
-            showMsg('libraryMsg', 'Could not remove the library: ' + e.message, 'error');
-        }
-    }
-
-    async function toggleConnection(id, enable) {
-        try {
-            const r = await apiFetch('/connections/' + encodeURIComponent(id) + '/enable?enabled=' + enable, { method: 'POST' });
-            if (!r.ok) {
-                const j = await r.json().catch(() => null);
-                showMsg('globalMsg', 'Could not ' + (enable ? 'enable' : 'disable') + ' the connection (HTTP ' + r.status + ')' + (j && j.error ? ': ' + j.error : ''), 'error');
-                return;
-            }
-            await loadConnections();
-        } catch (e) {
-            showMsg('globalMsg', 'Could not ' + (enable ? 'enable' : 'disable') + ' the connection: ' + e.message, 'error');
-        }
-    }
-
-    let libraryPollTimer = null;
-
-    async function buildLibrary(id) {
-        const conn = connections.find(x => x.id === id);
-        const baseUrl = document.getElementById('streamBaseUrl').value.trim();
-        showMsg('libraryMsg', (conn ? conn.name : 'Connection') + ': scanning WebDAV and adding the media to a Jellyfin library…', 'info');
-        try {
-            const body = { createLibrary: true };
-            if (baseUrl) body.baseUrl = baseUrl;
-            const r = await apiFetch('/connections/' + encodeURIComponent(id) + '/library', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(body)
-            });
-            const j = await r.json().catch(() => ({}));
-            if (r.status >= 400) {
-                showMsg('libraryMsg', j.error || 'Library build failed.', 'error');
-                return;
-            }
-            if (j.baseUrl) document.getElementById('streamBaseUrl').value = j.baseUrl;
-            if (j.started === false) {
-                showMsg('libraryMsg', 'A library build is already running for this connection.', 'info');
-            }
-            pollLibrary(id);
-        } catch (e) {
-            showMsg('libraryMsg', 'Library build failed: ' + e.message, 'error');
-        }
-    }
-
-    function pollLibrary(id) {
-        if (libraryPollTimer) clearInterval(libraryPollTimer);
-        const tick = async () => {
-            try {
-                const r = await apiFetch('/connections/' + encodeURIComponent(id) + '/library');
-                if (!r.ok) return;
-                const j = await r.json();
-                const job = j.job || {};
-                if (job.running) {
-                    const photos = job.photosWritten || 0;
-                    showMsg(
-                        'libraryMsg',
-                        'Scanning: ' + (job.directoriesScanned || 0) + ' folders, ' +
-                            (job.mediaFound || 0) + ' media files' +
-                            (photos ? ', ' + photos + ' photos downloaded' : '') +
-                            (job.photosSkipped ? ', ' + job.photosSkipped + ' photos skipped (limit or no disk space)' : '') + ', ' +
-                            (job.shortcutsWritten || 0) + ' shortcuts written… cards appear in Jellyfin as they are found.',
-                        'info');
-                    return;
-                }
-                clearInterval(libraryPollTimer);
-                libraryPollTimer = null;
-                if (job.errorMessage) {
-                    showMsg(
-                        'libraryMsg',
-                        'Finished with a problem after ' + (job.mediaFound || 0) + ' media files (' +
-                            (job.shortcutsWritten || 0) + ' shortcuts, ' + (job.photosWritten || 0) + ' photos): ' + job.errorMessage,
-                        'error');
-                } else {
-                    const libraries = (job.libraries || j.libraries || []).map(l => l.name).filter(Boolean);
-                    const createdAny = (j.libraries || []).length > 0 || (job.libraries || []).some(l => l.created);
-                    if (!createdAny && libraries.length) {
-                        showMsg(
-                            'libraryMsg',
-                            'Files prepared (' + (j.shortcutCount || 0) + ' shortcuts, ' + (j.photoCount || 0) + ' photos). No library was created automatically — add the prepared folder yourself in Dashboard → Libraries, or enable "Automatically create Jellyfin libraries" in Global Settings.',
-                            'success');
-                    } else {
-                        showMsg(
-                            'libraryMsg',
-                            'Libraries ready (' + (j.shortcutCount || 0) + ' shortcuts, ' + (j.photoCount || 0) + ' photos): ' +
-                                (libraries.length ? libraries.join(', ') : 'none') +
-                                '. Jellyfin is scanning them now; you can manage them under Dashboard → Libraries.',
-                            'success');
-                    }
-                }
-                await loadConnections();
-                if (davId === id) await browseDav(id, davPath, davOffset);
-            } catch (e) {
-                // Keep polling; transient errors are harmless.
-            }
-        };
-        tick();
-        libraryPollTimer = setInterval(tick, 4000);
-    }
-
-    async function testConnection(id) {
-        const conn = connections.find(x => x.id === id);
-        const detail = document.getElementById('testDetail');
-        const card = document.getElementById('testResult');
-        try {
-            const r = await apiFetch('/connections/' + encodeURIComponent(id) + '/test', { method: 'POST' });
-            const j = await r.json().catch(() => null);
-            card.classList.remove('hidden');
-            if (!r.ok || !j) {
-                detail.textContent = (conn ? conn.name : '') + ': test failed (HTTP ' + r.status + ')' + (j && j.error ? ' - ' + j.error : '');
-                detail.className = 'msg error';
-                detail.style.display = 'block';
-                return;
-            }
-            detail.textContent = (conn ? conn.name : '') + ': ' + (j.status || '') +
-                (j.errorMessage ? ' - ' + j.errorMessage : '') + ' (' + j.responseTimeMs + 'ms)';
-            detail.className = j.success ? 'msg success' : 'msg error';
-            detail.style.display = 'block';
-            await loadConnections();
-        } catch (e) {
-            card.classList.remove('hidden');
-            detail.textContent = (conn ? conn.name : '') + ': test failed - ' + e.message;
-            detail.className = 'msg error';
-            detail.style.display = 'block';
-        }
-    }
-
-    async function loadGlobalSettings() {
-        const r = await apiFetch('/settings');
-        const s = await r.json();
-        document.getElementById('cacheExpiration').value = s.cacheExpirationMinutes ?? 60;
-        document.getElementById('maxTempCache').value = s.maxTempCacheSizeMB ?? 1024;
-        document.getElementById('bgSync').checked = s.backgroundSyncEnabled !== false;
-        document.getElementById('syncInterval').value = s.backgroundSyncIntervalMinutes ?? 120;
-        document.getElementById('streamBaseUrl').value = s.streamBaseUrl || '';
-        document.getElementById('downloadPhotos').checked = s.downloadPhotos !== false;
-        document.getElementById('photoLimitMb').value = s.photoDownloadLimitMb ?? 1024;
-        document.getElementById('createLibs').checked = s.createLibrariesAutomatically !== false;
-    }
-
-    async function saveGlobalSettings() {
-        const photoLimitRaw = parseInt(document.getElementById('photoLimitMb').value);
-        const s = {
-            cacheExpirationMinutes: parseInt(document.getElementById('cacheExpiration').value) || 60,
-            maxTempCacheSizeMB: parseInt(document.getElementById('maxTempCache').value) || 1024,
-            backgroundSyncEnabled: document.getElementById('bgSync').checked,
-            backgroundSyncIntervalMinutes: parseInt(document.getElementById('syncInterval').value) || 120,
-            streamBaseUrl: document.getElementById('streamBaseUrl').value.trim(),
-            downloadPhotos: document.getElementById('downloadPhotos').checked,
-            photoDownloadLimitMb: Number.isNaN(photoLimitRaw) ? 1024 : photoLimitRaw,
-            createLibrariesAutomatically: document.getElementById('createLibs').checked
-        };
-        const r = await apiFetch('/settings', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(s)
-        });
-        const msg = document.getElementById('globalMsg');
-        if (r.ok) {
-            showMsg('globalMsg', 'Global settings saved.', 'success');
-        } else {
-            showMsg('globalMsg', 'Failed to save settings.', 'error');
-        }
-    }
-
-    function showMsg(id, text, type) {
-        const el = document.getElementById(id);
-        el.textContent = text;
-        el.className = 'msg ' + type;
-        el.style.display = 'block';
-    }
-
-    function escapeHtml(text) {
-        if (text == null) return '';
-        const div = document.createElement('div');
-        div.textContent = text;
-        return div.innerHTML;
-    }
-
-    document.getElementById('tasiaWebDavConfig').addEventListener('viewshow', () => {
-        load().catch(error => showMsg('globalMsg', 'Unable to load settings: ' + error.message, 'error'));
+            const result = await api(route(current.id) + '/test','POST');
+            if (key !== epoch) return;
+            current.lastTestedAt = new Date();
+            current.lastTestStatus = result.status;
+            current.lastTestError = result.errorMessage;
+            tested(result.status,current.lastTestedAt);
+            note('testMsg',result.success ? 'Connected in ' + result.responseTimeMs + ' ms.' : result.errorMessage || 'Connection failed.',result.success ? 'ok' : 'bad');
+        } catch(e) { if (key === epoch) note('testMsg',errorText(e),'bad'); }
+        finally { if (key === epoch) el('test').disabled = false; }
     });
+    click('sync', async () => {
+        const key = epoch;
+        clearTimeout(timer); ++statusSeq;
+        el('sync').disabled = true;
+        note('libraryMsg','Starting sync for the entire saved connection…');
+        try {
+            const result = await api(route(current.id) + '/library','POST',{createLibrary:true});
+            if (key !== epoch) return;
+            if (!settingsDirty && result.baseUrl) el('stream').value = result.baseUrl;
+            await status(true);
+        } catch(e) {
+            if (key === epoch) { note('libraryMsg',errorText(e),'bad'); el('sync').disabled = false; }
+        }
+    });
+    async function browse(path = '', start = 0) {
+        if (!current?.isEnabled) return;
+        const key = ++browseSeq;
+        if (folder !== path) el('filter').value = '';
+        folder = path; offset = start;
+        el('crumbs').replaceChildren();
+        button(el('crumbs'),current.remotePath || '/',() => browse());
+        let next = '';
+        for (const segment of path.split('/').filter(Boolean)) {
+            next += (next ? '/' : '') + segment;
+            const dest = next;
+            el('crumbs').append('›');
+            button(el('crumbs'),segment,() => browse(dest));
+        }
+        el('rows').replaceChildren();
+        el('pager').hidden = el('repair').hidden = true;
+        note('summary','Reading WebDAV…');
+        try {
+            const data = await api(route(current.id) + '/browse','POST',{path,offset:start,filter:val('filter')});
+            if (key !== browseSeq) return;
+            offset = data.offset;
+            const end = offset + data.rows.length;
+            el('summary').className = 'gap sub';
+            set('summary',data.total + ' entries · ' + (end ? (offset + 1) + '–' + end + ' of ' + data.matched : data.total ? 'No matches' : 'Empty folder') + ' · ' + new Date().toLocaleTimeString());
+            el('pager').hidden = !offset && end >= data.matched;
+            el('prev').disabled = offset === 0;
+            el('next').disabled = end >= data.matched;
+            for (const row of data.rows) {
+                const tr = el('rows').insertRow(), name = tr.insertCell();
+                if (row.isCollection) button(name,'▸ ' + row.name,() => browse(row.fullPath));
+                else name.textContent = row.name;
+                tr.insertCell().textContent = row.isCollection || row.contentLength == null ? '—' :
+                    (row.contentLength >= 1048576 ? (row.contentLength / 1048576).toFixed(1) + ' MB' : row.contentLength.toLocaleString() + ' B');
+                tr.insertCell().textContent = stamp(row.lastModified);
+                const state = tr.insertCell();
+                state.textContent = row.status;
+                state.style.color = row.status === 'Indexed' ? '#87edc1' : row.status === 'Folder' ? '' : '#ffca87';
+            }
+        } catch(e) {
+            if (key !== browseSeq) return;
+            note('summary',errorText(e),'bad');
+            el('repair').hidden = false;
+        }
+    }
+    click('repair', () => { view('edit'); el('auth').focus(); });
+    click('refresh', () => browse(folder,offset));
+    click('find', () => browse(folder));
+    click('prev', () => browse(folder,Math.max(0,offset - 100)));
+    click('next', () => browse(folder,offset + 100));
+    el('filter').onkeydown = event => { if (event.key === 'Enter') browse(folder); };
+    function editor(c) {
+        set('editorTitle',c ? 'Edit connection' : 'Add connection');
+        el('danger').hidden = !c;
+        el('cancel').hidden = !list.length;
+        for (const id of ['advanced','mapping','danger']) el(id).open = false;
+        const values = {name:c?.name,server:c?.effectiveUrl,folder:c?.remotePath || '/',auth:c ? mode(c) : 'Basic',
+            user:c?.username,pass:'',token:'',local:c?.libraryFolder,headers:c?.customHeadersJson,
+            timeout:c?.connectionTimeoutSeconds ?? 30,retries:c?.maxRetryAttempts ?? 3};
+        for (const [id,value] of Object.entries(values)) el(id).value = value ?? '';
+        el('single').checked = !!c?.singleLibrary;
+        el('enabled').checked = c?.isEnabled !== false;
+        el('save').disabled = el('try').disabled = false;
+        updateEditor();
+    }
+    function endpoint() {
+        const raw = val('server').trim();
+        if (!raw) throw Error('Enter the WebDAV URL.');
+        const url = new URL(raw.includes('://') ? raw : 'https://' + raw);
+        if (!['http:','https:'].includes(url.protocol) || url.username || url.password || url.search || url.hash)
+            throw Error('Use an HTTP or HTTPS address without credentials, query or fragment.');
+        return url;
+    }
+    function updateEditor() {
+        const method = val('auth');
+        el('passField').hidden = el('userField').hidden = !['Basic','Digest'].includes(method);
+        el('tokenField').hidden = method !== 'Bearer';
+        let same = false;
+        try {
+            const url = endpoint();
+            same = current && url.origin === new URL(current.effectiveUrl).origin;
+            const path = val('folder').trim().split('/').filter(Boolean).map(encodeURIComponent).join('/');
+            set('preview','Folder to test · ' + url.href.replace(/\/+$/,'') + '/' + path);
+        } catch { set('preview','Enter the server address above to preview the folder.'); }
+        el('pass').placeholder = same && current.hasPassword ? 'Saved · leave blank to keep' : 'Enter password';
+        el('token').placeholder = same && current.hasToken ? 'Saved · leave blank to keep' : 'Enter bearer token';
+    }
+    el('edit').oninput = () => {
+        dirty = true; ++draftSeq; el('try').disabled = false;
+        note('draftMsg'); note('saveMsg'); updateEditor();
+    };
+    function numbers(id) {
+        for (const input of el(id).querySelectorAll('input[type=number]')) {
+            if (!input.checkValidity()) {
+                const details = input.closest('details');
+                if (details) details.open = true;
+                input.reportValidity();
+                throw Error('Check the highlighted number.');
+            }
+        }
+    }
+    function draft() {
+        const url = endpoint(), method = val('auth'), passwordMode = ['Basic','Digest'].includes(method);
+        const headers = val('headers').trim();
+        if (headers) {
+            try {
+                const parsed = JSON.parse(headers);
+                if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed) || Object.values(parsed).some(v => typeof v !== 'string')) throw Error();
+            } catch { el('advanced').open = true; throw Error('Use a JSON object with text values for custom headers.'); }
+        }
+        numbers('edit');
+        return {id:current?.id || null, name:val('name').trim() || url.hostname,serverUrl:url.href,
+            port:Number(url.port || (url.protocol === 'https:' ? 443 : 80)), useHttps:url.protocol === 'https:',
+            remotePath:val('folder').trim() || '/',authenticationType:method === 'Bearer' ? 'None' : method,
+            username:passwordMode ? val('user').trim() : '',password:passwordMode ? val('pass') : '',
+            requireBearerToken:method === 'Bearer',clearBearerToken:method === 'None',
+            bearerToken:method === 'Bearer' ? val('token').trim() : '',customHeadersJson:headers,
+            connectionTimeoutSeconds:Number(val('timeout')),maxRetryAttempts:Number(val('retries')),
+            libraryFolder:val('local').trim() || null,singleLibrary:el('single').checked,isEnabled:el('enabled').checked};
+    }
+    async function submit(testOnly) {
+        const msg = testOnly ? 'draftMsg' : 'saveMsg', key = epoch, seq = ++draftSeq;
+        const submitButton = el(testOnly ? 'try' : 'save');
+        try {
+            const data = draft();
+            if (!testOnly && current && (current.libraryFolder || null) !== data.libraryFolder &&
+                !confirm('Change the library folder? This removes the old Jellyfin libraries and generated files.')) return;
+            submitButton.disabled = true;
+            note(msg,testOnly ? 'Testing this folder…' : 'Saving connection…');
+            const result = await api('/connections' + (testOnly ? '?testOnly=true' : ''),'POST',data);
+            if (key !== epoch || (testOnly && seq !== draftSeq)) return;
+            if (testOnly) {
+                note(msg,'Connected in ' + result.elapsed + ' ms. Found ' + result.count + ' entries. Changes are unsaved.','ok');
+                return;
+            }
+            dirty = false;
+            el('pass').value = el('token').value = '';
+            await load(result.id);
+            note('globalMsg','Connection saved.','ok');
+        } catch(e) { if (key === epoch && (!testOnly || seq === draftSeq)) note(msg,errorText(e),'bad'); }
+        finally { if (key === epoch) submitButton.disabled = false; }
+    }
+    click('try', () => submit(true));
+    click('save', () => submit(false));
+    async function remove(all) {
+        if (!current || !confirm((all ? 'Delete this connection and its Jellyfin libraries?' : 'Remove libraries and generated files? The connection will remain.') + ' Remote files are unchanged.')) return;
+        const id = current.id;
+        try {
+            await api(route(id) + (all ? '' : '/library'),'DELETE');
+            await load(all ? null : id);
+            note('globalMsg',all ? 'Connection deleted.' : 'Library removed. Scheduled sync may recreate it while the connection is enabled.','ok');
+        } catch(e) { note('saveMsg',errorText(e),'bad'); }
+    }
+    click('remove',() => remove(false));
+    click('delete',() => remove(true));
+    el('settings').oninput = () => { settingsDirty = true; note('settingsMsg'); };
+    async function globalSettings() {
+        el('saveGlobal').disabled = true;
+        const data = await api('/settings');
+        if (!settingsDirty) {
+            const fields = {stream:data.streamBaseUrl || '',expire:data.cacheExpirationMinutes ?? 60,cache:data.maxTempCacheSizeMB ?? 1024,
+                interval:data.backgroundSyncIntervalMinutes ?? 120,limit:data.photoDownloadLimitMb ?? 1024};
+            for (const [id,value] of Object.entries(fields)) el(id).value = value;
+            el('bg').checked = data.backgroundSyncEnabled !== false;
+            el('auto').checked = data.createLibrariesAutomatically !== false;
+            el('download').checked = data.downloadPhotos !== false;
+        }
+        el('saveGlobal').disabled = false;
+    }
+    click('saveGlobal',async () => {
+        try {
+            numbers('settings');
+            const raw = val('stream').trim();
+            if (raw && !/^https?:\/\/[^/?#@\s]+\/?$/i.test(raw)) throw Error('Use the public Jellyfin origin, for example https://jellyfin.example.com');
+            el('saveGlobal').disabled = true;
+            await api('/settings','POST',{streamBaseUrl:raw,cacheExpirationMinutes:Number(val('expire')),
+                maxTempCacheSizeMB:Number(val('cache')),backgroundSyncEnabled:el('bg').checked,
+                backgroundSyncIntervalMinutes:Number(val('interval')),downloadPhotos:el('download').checked,
+                photoDownloadLimitMb:Number(val('limit')),createLibrariesAutomatically:el('auto').checked});
+            settingsDirty = false;
+            note('settingsMsg','Global settings saved.','ok');
+        } catch(e) { note('settingsMsg',errorText(e),'bad'); }
+        finally { el('saveGlobal').disabled = false; }
+    });
+    root.addEventListener('viewshow',() => {
+        note('globalMsg');
+        if (!dirty) load(current?.id).catch(e => note('globalMsg',errorText(e),'bad'));
+        globalSettings().catch(e => note('settingsMsg',errorText(e),'bad'));
+    });
+    root.addEventListener('viewhide',() => {
+        clearTimeout(timer); ++statusSeq; ++browseSeq; ++draftSeq;
+        el('pass').value = el('token').value = '';
+        dirty = false;
+    });
+})();
 </script>
-</div>
-</body>
-</html>
+</div></body></html>

@@ -56,6 +56,62 @@ public class ScheduledSyncTests
     }
 
     [Fact]
+    public async Task DraftTestUsesCustomPortWithoutSavingOrSyncing()
+    {
+        var paths = DispatchProxy.Create<IApplicationPaths, FakeServer>();
+        ((FakeServer)paths).Folder = Directory.CreateTempSubdirectory().FullName;
+        try
+        {
+            var plugin = new Plugin(paths, DispatchProxy.Create<MediaBrowser.Model.Serialization.IXmlSerializer, FakeServer>());
+            var saved = new WebDavConnection { Name = "Existing", ServerUrl = "old.example",
+                EncryptedPassword = CredentialProtector.Current.Encrypt("previous") };
+            plugin.Configuration.Connections.Add(saved);
+            using var connections = new ConnectionManager(plugin);
+            var controller = new WebDavApiController(plugin, connections, null!, null!, null!)
+            {
+                ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext() }
+            };
+            using var listener = new System.Net.Sockets.TcpListener(IPAddress.Loopback, 0);
+            listener.Start();
+            int port = ((IPEndPoint)listener.LocalEndpoint).Port;
+            var draft = new WebDavConnectionDto
+            {
+                Id = saved.Id, Name = "Draft", ServerUrl = $"http://127.0.0.1:{port}/dav",
+                RemotePath = "/media", AuthenticationType = AuthType.Basic, Username = "user",
+                ConnectionTimeoutSeconds = 5, MaxRetryAttempts = 1
+            };
+            Assert.IsType<UnauthorizedResult>(await controller.SaveConnection(draft, true));
+            var identity = new ClaimsIdentity(new[] { new Claim(ClaimTypes.NameIdentifier, Guid.NewGuid().ToString()) }, "test");
+            controller.HttpContext.User = new ClaimsPrincipal(identity);
+            Assert.IsType<ForbidResult>(await controller.SaveConnection(draft, true));
+            identity.AddClaim(new Claim(ClaimTypes.Role, "Administrator"));
+            // Changing the origin must not forward the stored password.
+            Assert.IsType<BadRequestObjectResult>(await controller.SaveConnection(draft, true));
+            draft.Password = "temporary";
+            var test = controller.SaveConnection(draft, true);
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(7));
+            using var socket = await listener.AcceptTcpClientAsync(timeout.Token);
+            var stream = socket.GetStream();
+            using var reader = new StreamReader(stream);
+            Assert.Equal("PROPFIND /dav/media/ HTTP/1.1", await reader.ReadLineAsync(timeout.Token));
+            int length = 0;
+            while (await reader.ReadLineAsync(timeout.Token) is { Length: > 0 } header)
+                if (header.StartsWith("Content-Length:", StringComparison.OrdinalIgnoreCase))
+                    length = int.Parse(header.Split(':')[1]);
+            await reader.ReadBlockAsync(new char[length], timeout.Token);
+            var xml = "<multistatus xmlns='DAV:'><response><href>/dav/media/test.mp4</href><propstat><prop><resourcetype/></prop></propstat></response></multistatus>";
+            var reply = $"HTTP/1.1 207 Multi-Status\r\nContent-Type: application/xml\r\nContent-Length: {xml.Length}\r\nConnection: close\r\n\r\n{xml}";
+            await stream.WriteAsync(System.Text.Encoding.ASCII.GetBytes(reply), timeout.Token);
+            var result = Assert.IsType<OkObjectResult>(await test);
+            Assert.Equal(1, JsonSerializer.SerializeToElement(result.Value).GetProperty("count").GetInt32());
+            Assert.Same(saved, Assert.Single(connections.GetConnections()));
+            Assert.Equal("old.example", saved.ServerUrl);
+            Assert.Null(plugin.Configuration.StreamToken);
+        }
+        finally { Directory.Delete(paths.DataPath, true); }
+    }
+
+    [Fact]
     public async Task ScheduledSyncFindsNewNestedMediaAndPreservesFilesOnFailure()
     {
         var paths = DispatchProxy.Create<IApplicationPaths, FakeServer>();
