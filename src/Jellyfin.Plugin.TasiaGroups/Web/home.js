@@ -1,11 +1,14 @@
 (() => {
     'use strict';
     if (window.__tasiaLibraryGroups) return;
-    window.__tasiaLibraryGroups = true;
+    window.__tasiaLibraryGroups = '1.0.1';
     const style = document.createElement('style');
     style.textContent = `
-    .tg-replaced { display:none!important }
-    .tg-shelf { padding-block: .6em 1.1em; }
+    .tg-replaced, .emby-scrollbuttons:has(~ .tg-shelf), .MuiStack-root > .tg-hidden-link { display:none!important }
+    .tg-nav { display:flex; align-items:center; max-width:24vw; overflow-x:auto; scrollbar-width:thin }
+    .tg-nav button { cursor:pointer; padding:.5em .65em; color:inherit; font:inherit; font-size:.91em; white-space:nowrap; border:0; border-radius:.45em; background:transparent }
+    .tg-nav button:hover,.tg-nav button:focus-visible { background:#ffffff22 }
+    .tg-shelf { scroll-margin-top:7em; padding-block: .6em 1.1em; }
     .tg-shelf button { font:inherit; color:inherit; border:0; cursor:pointer; }
     .tg-shelf .tg-trail { display:flex; flex-wrap:wrap; align-items:center; gap:.3em; margin-bottom:.75em }
     .tg-shelf .tg-trail button { padding:.45em .7em; border-radius:.6em; background:#83859d26 }
@@ -39,9 +42,40 @@
         request?.abort();
         pending = null;
         if (!active) return;
+        active.nav?.remove();
+        for (const link of active.hidden) link.classList.remove('tg-hidden-link');
         active.native.classList.remove('tg-replaced');
         active.shelf.remove();
         active = null;
+    }
+    function linkId(link) {
+        const match = link?.getAttribute('href')?.match(/[?&](?:topParentId|parentId|id)=([0-9a-f-]+)/i);
+        return key(match?.[1]);
+    }
+    function toolbar() {
+        const fav = document.querySelector('.MuiStack-root > a[href$="/home?tab=1"]');
+        if (!fav || !active) return;
+        const {assigned,roots,open,hidden,shelf} = active;
+        for (const link of fav.parentElement.querySelectorAll(':scope > a:not([target])')) {
+            if (assigned.has(linkId(link))) {
+                link.classList.add('tg-hidden-link');
+                hidden.add(link);
+            } else link.classList.remove('tg-hidden-link');
+        }
+        if (active.nav?.parentElement === fav.parentElement) return;
+        active.nav?.remove();
+        const nav = make('div','tg-nav');
+        for (const group of roots) {
+            const b = make('button','',(group.icon || '▤') + ' ' + group.name);
+            b.type = 'button';
+            b.onclick = () => {
+                open(group,true);
+                shelf.scrollIntoView({block:'nearest'});
+            };
+            nav.append(b);
+        }
+        fav.after(nav);
+        active.nav = nav;
     }
     function mount(native, items, groups, user) {
         const keep = new Set();
@@ -111,18 +145,24 @@
         render(null,false);
         native.before(shelf);
         native.classList.add('tg-replaced');
-        active = {native,shelf,user,first:items.values().next().value.node};
+        active = {native,shelf,user,assigned,hidden:new Set(),roots:groups.filter(g=>!g.parentId),
+            open:render,first:items.values().next().value.node,size:items.values().next().value.node.parentElement.childElementCount};
+        toolbar();
     }
     function findRow() {
-        for (const row of document.querySelectorAll('#homeTab .homeSectionsContainer .itemsContainer')) {
+        for (const row of document.querySelectorAll('#homeTab .itemsContainer')) {
             if (row.querySelector(':scope > .card[data-type="CollectionFolder"],:scope > .card[data-type="UserView"],:scope > .homeLibraryButton')) return row;
         }
     }
     async function refresh() {
+        if (!onHome()) { clear(); return; }
         const client = window.ApiClient;
         const user = key(client?.getCurrentUserId?.());
         const row = findRow();
-        if (active && active.user === user && active.shelf.isConnected && row?.contains(active.first)) return;
+        if (active && active.user === user && active.shelf.isConnected && row?.contains(active.first) && row.childElementCount === active.size) {
+            toolbar();
+            return;
+        }
         if (pending && pending.row === row && pending.user === user) return;
         clear();
         if (!row || !user || !client?.accessToken?.()) return;
@@ -138,14 +178,14 @@
             if (version !== sequence || !row.isConnected || key(data.userId) !== user || key(client.getCurrentUserId()) !== user || !data.groups?.length) return;
             const items = new Map();
             for (const node of row.children) {
-                const link = node.matches('a') ? node : node.querySelector('a.cardImageContainer[href],a[href]') || node.querySelector('.cardImageContainer');
-                if (!link) return;
-                const match = link.getAttribute('href')?.match(/[?&](?:topParentId|parentId|id)=([0-9a-f-]+)/i);
-                const id = key(node.dataset.id || match?.[1]);
-                if (!id || items.has(id)) return;
+                if (!node.matches('.card,.homeLibraryButton,[data-id]')) continue;
+                const link = node.matches('a') ? node : node.querySelector('a.cardImageContainer[href],a[href],.cardImageContainer') || node;
+                const id = key(node.dataset.id) || linkId(link) || 'unmapped-' + items.size;
+                if (items.has(id)) continue;
                 const title = link.getAttribute('aria-label') || node.querySelector('.homeLibraryText,.cardText')?.textContent.trim() || node.textContent.trim();
                 const image = link.dataset.src || link.style.backgroundImage.match(/url\(["']?(.*?)["']?\)/)?.[1];
-                const cover = image && new URL(image,location.href).origin === location.origin ? image : null;
+                let cover = null;
+                if (image && URL.canParse?.(image,location.href) && new URL(image,location.href).origin === location.origin) cover = image;
                 items.set(id,{node,link,title,cover});
             }
             const native = row.parentElement.matches('.emby-scroller,[is=emby-scroller]') ? row.parentElement : row;
@@ -153,24 +193,38 @@
         } catch { /* Leave Jellyfin's original row intact if the plugin is unavailable. */ }
         finally { if (sequence === version) pending = null; }
     }
-    let timer, observer;
-    function queue() { clearTimeout(timer); timer = setTimeout(refresh,100); }
+    let timer;
+    function onHome() {
+        const [route,query] = location.hash.split('?');
+        return /^(?:#\/?(?:home\/?)?)?$/i.test(route) && !Number(new URLSearchParams(query).get('tab'));
+    }
+    function queue() {
+        if (!onHome()) { clearTimeout(timer); timer = null; clear(); return; }
+        if (!timer) timer = setTimeout(() => { timer = null; refresh(); },100);
+    }
+    // React Router also changes pages via pushState, without a hashchange.
+    const observer = new MutationObserver(records => {
+        if (!onHome()) { if (active || pending) queue(); return; }
+        if (active && !active.shelf.isConnected) { queue(); return; }
+        for (const r of records) {
+            if (r.target.matches?.('#homeTab .itemsContainer,.MuiStack-root')) { queue(); return; }
+            for (const n of r.addedNodes) {
+                if (n.nodeType !== 1) continue;
+                const selectors = '#homeTab,.homeSectionsContainer,.itemsContainer,.homeLibraryButton,.card[data-type="CollectionFolder"],.card[data-type="UserView"],a[href$="/home?tab=1"]';
+                if (n.matches(selectors) || n.querySelector(selectors)) { queue(); return; }
+            }
+        }
+    });
     function watch() {
-        observer?.disconnect();
-        clearTimeout(timer);
-        if (!/^#\/?home(?:[?/#]|$)/i.test(location.hash)) { clear(); return; }
-        observer = new MutationObserver(records => {
-            if (records.some(r => Array.from(r.addedNodes).some(n => n.nodeType === 1 &&
-                (n.matches('.homeSectionsContainer,.itemsContainer,#homeTab,.homeLibraryButton,.card[data-type="CollectionFolder"]') ||
-                 n.querySelector('#homeTab,.homeSectionsContainer,.itemsContainer > .card[data-type="CollectionFolder"],.homeLibraryButton'))))) queue();
-        });
         observer.observe(document.body,{childList:true,subtree:true});
         queue();
     }
-    window.addEventListener('hashchange',watch);
+    window.addEventListener('hashchange',queue);
+    window.addEventListener('popstate',queue);
+    window.navigation?.addEventListener('currententrychange',queue);
+    window.addEventListener('tasia-groups-changed',() => { clear(); queue(); });
     window.addEventListener('pageshow',watch);
-    window.addEventListener('pagehide',() => { observer?.disconnect(); clearTimeout(timer); clear(); });
-    document.addEventListener('viewshow',queueWhenHome);
-    function queueWhenHome() { if (/^#\/?home(?:[?/#]|$)/i.test(location.hash)) queue(); }
+    window.addEventListener('pagehide',() => { observer.disconnect(); clearTimeout(timer); timer=null; clear(); });
+    document.addEventListener('viewshow',queue);
     watch();
 })();

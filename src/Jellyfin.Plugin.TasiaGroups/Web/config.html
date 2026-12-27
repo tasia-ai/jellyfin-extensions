@@ -60,6 +60,7 @@
 <div><h1>Tasia Library Groups</h1><p class="tg-muted">My Media · Jellyfin Web</p></div></div>
 <div class="tg-line"><label><input id="tgEnabled" type="checkbox">Enable groups</label><button id="tgReload">Reload</button><button class="tg-main" id="tgSave" disabled>Save layout</button></div>
 </header>
+<div id="tgStatus" class="tg-note"></div>
 <div id="tgMessage" class="tg-note" role="status">Loading libraries…</div>
 <div class="tg-layout" id="tgLayout" hidden>
 <aside class="tg-panel">
@@ -95,6 +96,14 @@
 (() => {
     const root = document.currentScript?.closest('#tgAdmin') || document.getElementById('tgAdmin');
     const $ = id => root.querySelector('#tg' + id);
+    const status = () => {
+        const count = groups.reduce((n,g)=>n + g.libraries.filter(id=>libs.some(l=>l.id===id)).length,0);
+        const ready = window.__tasiaLibraryGroups === '1.0.1';
+        $('Status').textContent = (ready ? 'Web script 1.0.1 loaded' : 'Web script missing or outdated. Restart Jellyfin and hard-refresh its bundled web client.') +
+            ' · ' + count + ' of ' + libs.length + ' libraries grouped' +
+            (count ? '' : '. Assign libraries to a group to replace My Media.');
+        $('Status').style.color = ready && count ? '' : '#ffcc80';
+    };
     const node = (tag,text,cls) => {
         const n = document.createElement(tag);
         if (text != null) n.textContent = text;
@@ -113,7 +122,7 @@
     function change() {
         changes++;
         dirty = true;
-        message('Unsaved changes · Save layout to publish.');
+        status();message('Unsaved changes · Save layout to publish.');
     }
     async function api(body) {
         const response = await fetch(ApiClient.getUrl('TasiaGroups/admin'),{
@@ -269,7 +278,7 @@
             layout=data.layout;groups=layout.groups;libs=data.libraries;users=data.users;
             $('Enabled').checked=layout.enabled;
             $('Layout').hidden=false;$('Save').disabled=false;
-            dirty=false;choose(groups[0]?.id);
+            dirty=false;choose(groups[0]?.id);status();
             message(layout.enabled?'Groups enabled · '+libs.length+' libraries available.':'Groups are off. Enable groups and save when you are ready.');
         } catch(e) {message(e.message,true);}
     }
@@ -280,7 +289,7 @@
         saving=true;$('Save').disabled=$('SaveBottom').disabled=true;
         try{
             const data=await api(layout);
-            layout.revision=data.revision;
+            layout.revision=data.revision;status();
             if(changes===version){
                 dirty=false;
                 message(layout.enabled?'Saved. Return to Home to see your groups.':'Saved. Groups are disabled.');

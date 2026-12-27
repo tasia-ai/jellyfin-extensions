@@ -1,8 +1,12 @@
-# Tasia Library Groups 1.0.0
+# Tasia Library Groups 1.0.1
 
 Organize existing Jellyfin libraries into clickable groups on the **My Media** row in Jellyfin Web. Open a group, follow its subgroups, or use **All groups** to return. Ungrouped libraries stay on the main row.
 
-![My Media with three groups and Music](Library-Groups.jpg)
+![Polish Jellyfin Web Home with group shortcuts and My Media](Library-Groups-PL.jpg)
+
+On Home, group shortcuts replace matching primary links in the modern desktop toolbar. Favorites, More and other pages keep their native navigation. The My Media heading stays in your chosen language.
+
+After updating, restart Jellyfin and hard-refresh the browser. Check the settings status for **Web script 1.0.1 loaded** and the number of assigned libraries. If the count is zero or no assigned libraries are visible to your account, Jellyfin keeps the original row. AIO Adult matches the AIO prefix. Move it manually to For Older if desired.
 
 ## Set up
 

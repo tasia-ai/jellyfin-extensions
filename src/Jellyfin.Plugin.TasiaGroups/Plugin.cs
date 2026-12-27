@@ -65,7 +65,7 @@ public sealed class WebEntry : IStartupFilter
                 var pos = page.LastIndexOf("</body>", StringComparison.OrdinalIgnoreCase);
                 if (pos >= 0 && !page.Contains("TasiaGroups/home.js", StringComparison.Ordinal))
                 {
-                    var bytes = Encoding.UTF8.GetBytes(page.Insert(pos, "<script defer src=\"../TasiaGroups/home.js\"></script>"));
+                    var bytes = Encoding.UTF8.GetBytes(page.Insert(pos, "<script defer src=\"../TasiaGroups/home.js?v=1.0.1\"></script>"));
                     res.ContentLength = bytes.Length;
                     res.Headers.Remove("ETag");
                     res.Headers.Remove("Last-Modified");

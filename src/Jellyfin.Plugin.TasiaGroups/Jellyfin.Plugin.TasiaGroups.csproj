@@ -8,7 +8,7 @@
     <Nullable>enable</Nullable>
     <Description>Tasia Library Groups - Library navigation for Jellyfin</Description>
     <PackageId>Jellyfin.Plugin.TasiaGroups</PackageId>
-    <Version>1.0.0</Version>
+    <Version>1.0.1</Version>
     <Authors>Tasia</Authors>
     <Company>Tasia</Company>
     <Product>Tasia Library Groups</Product>

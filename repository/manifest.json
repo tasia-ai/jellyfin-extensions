@@ -166,6 +166,14 @@
     "owner": "tasia-ai",
     "versions": [
       {
+        "changelog": "Group shortcuts on the Jellyfin Web Home toolbar, improved My Media detection on navigation and mixed rows, hidden obsolete scroll controls and a web script status check in settings.",
+        "checksum": "72a1cb8268b441acef1714f728db0b5b",
+        "sourceUrl": "https://raw.githubusercontent.com/tasia-ai/jellyfin-extensions/main/repository/Tasia.LibraryGroups.1.0.1.zip",
+        "targetAbi": "12.4.0.0",
+        "timestamp": "2026-12-27T16:35:09Z",
+        "version": "1.0.1"
+      },
+      {
         "changelog": "Initial release with AIO, Marty and For Older starter groups, custom artwork, user visibility and nested navigation.",
         "checksum": "dcecbae15dccc8b80274ebc867c7e8bc",
         "sourceUrl": "https://raw.githubusercontent.com/tasia-ai/jellyfin-extensions/main/repository/Tasia.LibraryGroups.1.0.0.zip",
