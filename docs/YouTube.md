@@ -1,4 +1,4 @@
-# Tasia YouTube Browser 1.1.0
+# Tasia YouTube Browser 1.1.1
 
 Install or update **Tasia YouTube Browser** in the [Tasia Jellyfin catalog](https://raw.githubusercontent.com/tasia-ai/jellyfin-extensions/main/repository/manifest.json). Restart Jellyfin and hard-refresh its bundled web client. Choose **▶ YouTube** on Home. Administrators can also use **Dashboard → Plugins → Tasia YouTube Browser → Open YouTube library**.
 
@@ -10,6 +10,12 @@ Install or update **Tasia YouTube Browser** in the [Tasia Jellyfin catalog](http
 - For keyword searches without personal sign-in, enable **YouTube Data API v3** in [Google Cloud](https://console.cloud.google.com/apis/library/youtube.googleapis.com), create a restricted API key for that API and save it in the plugin settings. Select **Test saved API key**. Requests come from the server.
 - Alternatively, users can search with their own connected account when no server key is configured. Without either method, use **Search on YouTube** and paste a video link.
 - The player uses YouTube's official embed. If embedding is blocked or Google requires a login, choose **Open on YouTube**. Allow frames from www.youtube.com in your web proxy policy.
+
+## Automatic API check
+
+The server checks whether a test is due at startup and daily at 04:00 server time. With the plugin enabled and an API key saved, it makes one metadata request on the first due check and every 30 days after success. After failure it retries at the next check at least 24 hours later. The last result persists across restarts. A manual **Test saved API key** runs immediately and also updates the schedule.
+
+View the last actual API response status under **Settings** or clear **Test the saved API key every 30 days** and save settings to opt out. The scheduled task can complete without a network request. This check uses no personal Google accounts and does not renew OAuth grants. It cannot guarantee that Google will leave quotas or credentials unchanged.
 
 ## Optional account linking
 

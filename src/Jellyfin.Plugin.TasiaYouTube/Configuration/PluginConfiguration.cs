@@ -29,6 +29,7 @@ public class PluginConfiguration : BasePluginConfiguration
     /// Gets or sets a value indicating whether the plugin is enabled.
     /// </summary>
     public bool IsEnabled { get; set; } = true;
+    public bool AutomaticApiCheck { get; set; } = true;
 
     /// <summary>
     /// Gets or sets the metadata cache expiration in minutes.

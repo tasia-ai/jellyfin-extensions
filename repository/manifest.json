@@ -132,6 +132,14 @@
     "owner": "tasia-ai",
     "versions": [
       {
+        "changelog": "Automatic YouTube Data API health check every 30 days with a saved server key, persistent status, opt-out and next-day retry after failure. No personal OAuth account activity.",
+        "checksum": "99fd901b9bf022600c13bc1c7d2f4643",
+        "sourceUrl": "https://raw.githubusercontent.com/tasia-ai/jellyfin-extensions/main/repository/Tasia.YouTube.1.1.1.zip",
+        "targetAbi": "12.4.0.0",
+        "timestamp": "2026-12-27T17:19:13Z",
+        "version": "1.1.1"
+      },
+      {
         "changelog": "Fix Jellyfin authentication, base paths, sparse results and large statistics. Add direct link playback, a YouTube launcher on Home, optional per-user Google sign-in, subscriptions, channel uploads, likes, playlists and separate Jellyfin history.",
         "checksum": "3a7c877c25f913c31b49024a26cfcaed",
         "sourceUrl": "https://raw.githubusercontent.com/tasia-ai/jellyfin-extensions/main/repository/Tasia.YouTube.1.1.0.zip",

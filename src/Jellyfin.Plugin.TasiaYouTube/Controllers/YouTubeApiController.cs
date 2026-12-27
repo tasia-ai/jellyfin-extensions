@@ -1,3 +1,4 @@
+using Jellyfin.Plugin.TasiaYouTube.ScheduledTasks;
 using System;
 using System.Linq;
 using System.Threading.Tasks;
@@ -22,15 +23,17 @@ public class YouTubeApiController : ControllerBase
     private readonly IYouTubeAuthorization _authorization;
     private readonly Plugin _plugin;
     private readonly Accounts _accounts;
+    private readonly ApiHealth _health;
 
     public YouTubeApiController(
-        Plugin plugin, Accounts accounts,
+        Plugin plugin, Accounts accounts, ApiHealth health,
         YouTubeService youTubeService,
         YouTubeStorage storage,
         IYouTubeAuthorization authorization)
     {
         _plugin = plugin;
         _accounts = accounts;
+        _health = health;
         _youTubeService = youTubeService;
         _storage = storage;
         _authorization = authorization;
@@ -53,7 +56,7 @@ public class YouTubeApiController : ControllerBase
     {
         if (YouTubeAuthorization.GetUserId(HttpContext) == null) return Unauthorized();
         if (!_authorization.CanAdminister(HttpContext, out _)) return Forbid();
-        var result = await _youTubeService.TestConnectionAsync(HttpContext.RequestAborted);
+        var result = (await _health.Check(false,HttpContext.RequestAborted))!;
         return Ok(new { result.Success, result.Status, result.ErrorMessage, result.Message });
     }
 
@@ -351,6 +354,8 @@ public class YouTubeApiController : ControllerBase
         return Ok(new
         {
             hasApiKey = !string.IsNullOrEmpty(_youTubeService.ApiKey),
+            automaticApiCheck = _plugin.Configuration.AutomaticApiCheck,
+            lastCheck = _health.Last(),
             oauthConfigured = _accounts.Configured,
             cacheExpirationMinutes = _plugin.Configuration.MetadataCacheExpirationMinutes,
             searchRateLimitPerMinute = _plugin.Configuration.SearchRateLimitPerMinute,
@@ -367,6 +372,7 @@ public class YouTubeApiController : ControllerBase
     {
         if (YouTubeAuthorization.GetUserId(HttpContext) == null) return Unauthorized();
         if (!_authorization.CanAdminister(HttpContext, out _)) return Forbid();
+        _plugin.Configuration.AutomaticApiCheck = dto.AutomaticApiCheck ?? _plugin.Configuration.AutomaticApiCheck;
         _plugin.Configuration.IsEnabled = dto.Enabled ?? _plugin.Configuration.IsEnabled;
         _plugin.Configuration.MetadataCacheExpirationMinutes = dto.CacheExpirationMinutes ?? 1440;
         _plugin.Configuration.SearchRateLimitPerMinute = dto.SearchRateLimitPerMinute ?? 30;
@@ -416,6 +422,7 @@ public class YouTubeApiController : ControllerBase
 
 public class YouTubeSettingsDto
 {
+    public bool? AutomaticApiCheck { get; set; }
     public bool? Enabled { get; set; }
     public int? CacheExpirationMinutes { get; set; }
     public int? SearchRateLimitPerMinute { get; set; }

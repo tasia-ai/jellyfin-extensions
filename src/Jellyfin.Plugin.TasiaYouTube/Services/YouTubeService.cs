@@ -79,14 +79,25 @@ public class YouTubeService : IDisposable
             return result;
         }
 
+        return await Probe(_httpClient,key,cancellationToken);
+    }
+
+    internal static async Task<ApiTestResult> Probe(HttpClient http,string key,CancellationToken cancellationToken)
+    {
+        var result = new ApiTestResult();
+        using var timeout=CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        timeout.CancelAfter(TimeSpan.FromSeconds(15));
         try
         {
-            var url = $"{ApiBase}/videos?part=snippet&id=M7lc1UVf-VE&key={Uri.EscapeDataString(key)}";
-            var response = await _httpClient.GetAsync(url, cancellationToken).ConfigureAwait(false);
-            var body = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
-
+            using var request=new HttpRequestMessage(HttpMethod.Get,
+                $"{ApiBase}/videos?part=id&id=M7lc1UVf-VE&fields=items(id)");
+            request.Headers.Add("X-Goog-Api-Key",key);
+            using var response=await http.SendAsync(request,timeout.Token).ConfigureAwait(false);
             if (response.IsSuccessStatusCode)
             {
+                using var doc=JsonDocument.Parse(await response.Content.ReadAsStringAsync(timeout.Token));
+                if (!doc.RootElement.TryGetProperty("items",out var items) || items.ValueKind!=JsonValueKind.Array)
+                    throw new JsonException();
                 result.Success = true;
                 result.Status = "OK";
                 result.Message = "YouTube Data API v3 is reachable.";
@@ -98,6 +109,7 @@ public class YouTubeService : IDisposable
                 result.ErrorMessage = $"HTTP {(int)response.StatusCode}. Check the API key, YouTube Data API v3 and quota.";
             }
         }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
         catch (Exception)
         {
             result.Success = false;

@@ -24,6 +24,9 @@
 <output id="tyMsg" role="status"></output></section>
 <section><h2>Settings</h2>
 <label><input id="tyEnabled" type="checkbox"> Enable YouTube</label>
+<label><input id="tyAuto" type="checkbox"> Test the saved API key every 30 days</label>
+<p>Failed checks retry after 24 hours. No personal accounts are accessed.</p>
+<output id="tyLast"></output>
 <label><input id="tyHistory" type="checkbox"> Enable local history for new users</label>
 <label>Metadata cache minutes<input id="tyCache" type="number" min="1"></label>
 <label>Search limit per minute<input id="tyLimit" type="number" min="1"></label>
@@ -39,8 +42,13 @@ async function api(path,body){
  if(!res.ok)throw Error('Request failed (HTTP '+res.status+'). Check your administrator session.');
  const text=await res.text();return text?JSON.parse(text):{};
 }
+function showLast(last){
+ el('Last').textContent=last?'Last check · '+new Date(last.checkedAt).toLocaleString()+' · '+last.message:'No API checks recorded yet.';
+}
 async function load(){
  const c=await api('config');
+ el('Auto').checked=c.automaticApiCheck;
+ showLast(c.lastCheck);
  el('Enabled').checked=c.enabled;el('History').checked=c.userHistoryEnabledByDefault;
  el('Cache').value=c.cacheExpirationMinutes;el('Limit').value=c.searchRateLimitPerMinute;
  el('Msg').textContent=(c.hasApiKey?'API key saved':'No API key')+' · '+(c.oauthConfigured?'Google sign-in configured':'Google sign-in unavailable');
@@ -52,9 +60,9 @@ action('Save',async()=>{
  for(const id of ['Key','Client','Secret'])el(id).value='';
  await load();
 });
-action('Test',async()=>{const r=await api('test',{});el('Msg').textContent=r.success?r.message:r.errorMessage});
+action('Test',async()=>{const r=await api('test',{});showLast((await api('config')).lastCheck);el('Msg').textContent=r.success?r.message:r.errorMessage});
 action('SettingsSave',async()=>{
- await api('settings',{enabled:el('Enabled').checked,userHistoryEnabledByDefault:el('History').checked,cacheExpirationMinutes:+el('Cache').value,searchRateLimitPerMinute:+el('Limit').value});
+ await api('settings',{automaticApiCheck:el('Auto').checked,enabled:el('Enabled').checked,userHistoryEnabledByDefault:el('History').checked,cacheExpirationMinutes:+el('Cache').value,searchRateLimitPerMinute:+el('Limit').value});
  el('State').textContent='Settings saved.';
 },'State');
 load().catch(e=>el('Msg').textContent=e.message);
