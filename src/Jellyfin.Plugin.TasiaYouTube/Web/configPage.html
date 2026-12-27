@@ -1,175 +1,62 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="utf-8" />
-    <title>Tasia YouTube Browser - Configuration</title>
-</head>
-<body>
-<div data-role="page" class="page type-interior pluginConfigurationPage">
-    <style>
-        body { font-family: Segoe UI, Tahoma, Geneva, Verdana, sans-serif; margin: 20px; background: #1a1a1a; color: #eee; }
-        h1 { font-size: 1.5em; margin-bottom: 10px; color: #ff0000; }
-        h2 { font-size: 1.2em; margin-top: 30px; color: #ff0000; border-bottom: 1px solid #444; padding-bottom: 5px; }
-        .card { background: #252525; border: 1px solid #3a3a3a; border-radius: 6px; padding: 16px; margin-bottom: 20px; }
-        .row { display: flex; gap: 12px; flex-wrap: wrap; align-items: flex-end; }
-        label { display: block; font-size: 0.9em; margin-bottom: 4px; color: #bbb; }
-        input[type=text], input[type=password], input[type=number], select {
-            width: 300px; padding: 6px 8px; background: #333; border: 1px solid #555; color: #eee; border-radius: 4px; font-size: 0.95em;
-        }
-        input[type=checkbox] { margin-right: 6px; }
-        button { background: #ff0000; color: #fff; border: none; padding: 8px 16px; border-radius: 4px; font-weight: bold; cursor: pointer; font-size: 0.95em; }
-        button:hover { background: #cc0000; }
-        button.secondary { background: #555; color: #eee; }
-        button.secondary:hover { background: #666; }
-        button:disabled { opacity: 0.5; cursor: not-allowed; }
-        .msg { margin-top: 10px; padding: 8px; border-radius: 4px; font-size: 0.9em; display: none; }
-        .msg.error { background: #5a2d2d; border: 1px solid #8a2d2d; color: #f4a; }
-        .msg.success { background: #2d5a2d; border: 1px solid #2d8a2d; color: #afa; }
-        .msg.info { background: #2d4a5a; border: 1px solid #2d6a8a; color: #aaf; }
-        .small { font-size: 0.8em; color: #888; }
-        .settings-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 12px; margin-top: 12px; }
-        .badge { display: inline-block; padding: 2px 8px; border-radius: 10px; font-size: 0.8em; font-weight: bold; }
-        .badge.ok { background: #2d6a2d; color: #fff; }
-        .badge.bad { background: #8a2d2d; color: #fff; }
-        pre { background: #333; padding: 8px; border-radius: 4px; font-size: 0.85em; overflow: auto; max-width: 100%; }
-    </style>
-<h1>Tasia YouTube Browser</h1>
-<p class="small">Integrate YouTube discovery and browsing into Jellyfin.</p>
-
-<div class="card">
-    <h2>Plugin Settings</h2>
-    <div class="row">
-        <div style="flex:1">
-            <label>Enabled</label>
-            <label><input type="checkbox" id="enabled" checked /> Enable plugin</label>
-        </div>
-        <div>
-            <label>Metadata cache expiration (minutes)</label>
-            <input type="number" id="cacheExpiration" value="1440" min="60" />
-        </div>
-        <div>
-            <label>Search rate limit (requests/min per user)</label>
-            <input type="number" id="rateLimit" value="30" min="1" />
-        </div>
-        <div style="flex:0.8">
-            <label style="display:block;margin-bottom:4px">User history enabled by default</label>
-            <label><input type="checkbox" id="historyDefault" checked /> Enable history</label>
-        </div>
-    </div>
-    <button onclick="saveSettings()">Save Settings</button>
-    <div id="settingsMsg" class="msg"></div>
-</div>
-
-<div class="card">
-    <h2>YouTube Data API v3 Configuration</h2>
-    <p class="small">API keys are stored encrypted on the server. Users never see them.</p>
-    <div class="settings-grid">
-        <div>
-            <label>API Key</label>
-            <input type="password" id="apiKey" placeholder="YouTube Data API v3 key" />
-        </div>
-        <div>
-            <label>OAuth Client ID (optional)</label>
-            <input type="text" id="clientId" placeholder="OAuth client ID" />
-        </div>
-        <div>
-            <label>OAuth Client Secret (optional)</label>
-            <input type="password" id="clientSecret" placeholder="OAuth client secret" />
-        </div>
-    </div>
-    <div class="row">
-        <button onclick="saveApiConfig()">Save API Configuration</button>
-        <button onclick="testApiConnection()" class="secondary">Test API Connection</button>
-    </div>
-    <div id="apiMsg" class="msg"></div>
-    <div id="testResult" class="card hidden" style="margin-top:12px">
-        <h3>API Test Result</h3>
-        <pre id="testDetail"></pre>
-    </div>
-</div>
-
-<div class="card">
-    <h2>Information</h2>
-    <ul>
-        <li>Uses the official <strong>YouTube Data API v3</strong> for discovery and metadata.</li>
-        <li>Uses the official <strong>YouTube embedded player</strong> for playback.</li>
-        <li>API secrets stay on the server; ordinary users never see them.</li>
-        <li>Per-user favorites, bookmarks, search history, and recently opened videos.</li>
-        <li>Does <strong>not</strong> insert YouTube videos into local libraries.</li>
-    </ul>
-</div>
-
+<div id="tySettings" data-role="page" class="page type-interior pluginConfigurationPage">
+<style>
+#tySettings main{max-width:760px;margin:4em auto;padding:1.2em}
+#tySettings section{background:#ffffff09;border:1px solid #ffffff24;padding:1.3em;border-radius:16px;margin:1em 0;display:grid;gap:1em}
+#tySettings h2,#tySettings p{margin:0}
+#tySettings input:not([type=checkbox]){background:#090b12;color:white;border:1px solid #ffffff40;border-radius:8px;display:block;padding:.8em;width:100%;box-sizing:border-box;margin-top:.4em}
+#tySettings button{padding:.75em 1em;color:white;background:#384055;border:none;border-radius:10px;font:inherit;cursor:pointer;margin:.25em}
+#tySettings .primary{background:#bf2038}
+#tySettings output{display:block;color:#9be0ff;padding:.7em}
+#tySettings code{overflow-wrap:anywhere;user-select:all}
+</style>
+<main><h1>Tasia YouTube Browser</h1>
+<button id="tyOpen" class="primary">Open YouTube library</button>
+<section><h2>Search and playback</h2>
+<p>Paste a video link to play it. For keyword search, configure a YouTube Data API v3 key or connect a personal account.</p>
+<label>API key<input id="tyKey" type="password" autocomplete="new-password"></label>
+<h2>Optional Google sign-in</h2>
+<p>Enable YouTube Data API v3 in Google Cloud. Create a Web application OAuth client and register this exact redirect URI.</p>
+<code id="tyRedirect"></code>
+<label>OAuth client ID<input id="tyClient" autocomplete="off"></label>
+<label>OAuth client secret<input id="tySecret" type="password" autocomplete="new-password"></label>
+<p>Leave credentials blank to keep saved values. Users connect separately from the YouTube library.</p>
+<div><button id="tySave" class="primary">Save credentials</button><button id="tyTest">Test saved API key</button></div>
+<output id="tyMsg" role="status"></output></section>
+<section><h2>Settings</h2>
+<label><input id="tyEnabled" type="checkbox"> Enable YouTube</label>
+<label><input id="tyHistory" type="checkbox"> Enable local history for new users</label>
+<label>Metadata cache minutes<input id="tyCache" type="number" min="1"></label>
+<label>Search limit per minute<input id="tyLimit" type="number" min="1"></label>
+<button id="tySettingsSave">Save settings</button><output id="tyState"></output></section></main>
 <script>
-        // --- Jellyfin authenticated API client ---
-        async function apiFetch(path, options = {}) {
-            const url = ApiClient.getUrl('TasiaYouTube/Api' + path);
-            options.credentials = 'include';
-            options.headers = { 'Accept': 'application/json; profile="CamelCase"', ...options.headers };
-            ApiClient.setRequestHeaders(options.headers);
-            const r = await fetch(url, options);
-            if (r.status === 401) {
-                const el = document.getElementById('settingsMsg') || document.getElementById('apiMsg');
-                if (el) { el.textContent = 'Session expired. Please log in to Jellyfin again.'; el.className = 'msg error'; el.style.display = 'block'; }
-                throw new Error('Unauthorized');
-            }
-            return r;
-        }
-
-        async function load() {
-        try {
-            const r = await apiFetch('/config');
-            const j = await r.json();
-            document.getElementById('apiKey').placeholder = j.hasApiKey ? '(API key configured)' : 'YouTube Data API v3 key';
-        } catch (e) {}
-    }
-
-    async function saveSettings() {
-        const settings = {
-            enabled: document.getElementById('enabled').checked,
-            cacheExpirationMinutes: parseInt(document.getElementById('cacheExpiration').value) || 1440,
-            searchRateLimitPerMinute: parseInt(document.getElementById('rateLimit').value) || 30,
-            userHistoryEnabledByDefault: document.getElementById('historyDefault').checked
-        };
-        const r = await apiFetch('/settings', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(settings)
-        });
-        const msg = document.getElementById('settingsMsg');
-        if (r.ok) { msg.textContent = 'Settings saved.'; msg.className = 'msg success'; }
-        else { msg.textContent = 'Failed to save.'; msg.className = 'msg error'; }
-        msg.style.display = 'block';
-    }
-
-    async function saveApiConfig() {
-        const config = {
-            apiKey: document.getElementById('apiKey').value,
-            clientId: document.getElementById('clientId').value,
-            clientSecret: document.getElementById('clientSecret').value
-        };
-        const r = await apiFetch('/apiconfig', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(config)
-        });
-        const msg = document.getElementById('apiMsg');
-        if (r.ok) { msg.textContent = 'API configuration saved.'; msg.className = 'msg success'; }
-        else { msg.textContent = 'Failed to save.'; msg.className = 'msg error'; }
-        msg.style.display = 'block';
-    }
-
-    async function testApiConnection() {
-        const r = await apiFetch('/test', { method: 'POST' });
-        const j = await r.json();
-        const detail = document.getElementById('testDetail');
-        const card = document.getElementById('testResult');
-        card.classList.remove('hidden');
-        detail.textContent = JSON.stringify(j, null, 2);
-        detail.className = j.success ? '' : '';
-    }
-
-    load();
-</script>
-</div>
-</body>
-</html>
+(()=>{
+const root=document.currentScript?.closest('#tySettings')||document.getElementById('tySettings');
+const el=id=>root.querySelector('#ty'+id);
+el('Redirect').textContent=new URL(ApiClient.getUrl('TasiaYouTube/callback'),location.href).href;
+async function api(path,body){
+ const res=await fetch(ApiClient.getUrl('TasiaYouTube/Api/'+path),{
+ method:body?'POST':'GET',headers:{Authorization:'MediaBrowser Token="'+ApiClient.accessToken()+'"',Accept:'application/json; profile="CamelCase"','Content-Type':'application/json'},body:body?JSON.stringify(body):undefined});
+ if(!res.ok)throw Error('Request failed (HTTP '+res.status+'). Check your administrator session.');
+ const text=await res.text();return text?JSON.parse(text):{};
+}
+async function load(){
+ const c=await api('config');
+ el('Enabled').checked=c.enabled;el('History').checked=c.userHistoryEnabledByDefault;
+ el('Cache').value=c.cacheExpirationMinutes;el('Limit').value=c.searchRateLimitPerMinute;
+ el('Msg').textContent=(c.hasApiKey?'API key saved':'No API key')+' · '+(c.oauthConfigured?'Google sign-in configured':'Google sign-in unavailable');
+}
+function action(id,fn,target='Msg'){el(id).onclick=async()=>{try{el(id).disabled=true;await fn()}catch(e){el(target).textContent=e.message}finally{el(id).disabled=false}}}
+action('Open',()=>{location.hash='/configurationpage?name=YouTube%20Browser'});
+action('Save',async()=>{
+ await api('apiconfig',{apiKey:el('Key').value.trim(),clientId:el('Client').value.trim(),clientSecret:el('Secret').value.trim()});
+ for(const id of ['Key','Client','Secret'])el(id).value='';
+ await load();
+});
+action('Test',async()=>{const r=await api('test',{});el('Msg').textContent=r.success?r.message:r.errorMessage});
+action('SettingsSave',async()=>{
+ await api('settings',{enabled:el('Enabled').checked,userHistoryEnabledByDefault:el('History').checked,cacheExpirationMinutes:+el('Cache').value,searchRateLimitPerMinute:+el('Limit').value});
+ el('State').textContent='Settings saved.';
+},'State');
+load().catch(e=>el('Msg').textContent=e.message);
+})();
+</script></div>

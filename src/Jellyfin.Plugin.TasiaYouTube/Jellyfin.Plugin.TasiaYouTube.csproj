@@ -8,7 +8,7 @@
     <Nullable>enable</Nullable>
     <Description>Tasia YouTube Browser - YouTube media discovery and browsing plugin for Jellyfin</Description>
     <PackageId>Jellyfin.Plugin.TasiaYouTube</PackageId>
-    <Version>1.0.2</Version>
+    <Version>1.1.0</Version>
     <Authors>Tasia</Authors>
     <Company>Tasia</Company>
     <Product>Tasia YouTube Browser</Product>
@@ -26,10 +26,12 @@
   </ItemGroup>
 
   <ItemGroup>
+    <InternalsVisibleTo Include="TasiaYouTube.Tests" />
     <None Remove="Web/configPage.html" />
     <EmbeddedResource Include="Web/configPage.html" />
     <None Remove="Web/browsePage.html" />
     <EmbeddedResource Include="Web/browsePage.html" />
+    <EmbeddedResource Include="Web/youtube.js" />
   </ItemGroup>
 
 </Project>

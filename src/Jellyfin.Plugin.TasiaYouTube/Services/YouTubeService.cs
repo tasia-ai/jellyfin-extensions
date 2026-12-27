@@ -22,6 +22,19 @@ public class YouTubeService : IDisposable
     private readonly HttpClient _httpClient;
     private readonly Plugin _plugin;
     private readonly bool _disposeHttpClient;
+    private readonly Dictionary<string, Queue<DateTime>> _searches = new();
+    public bool CanSearch(string user)
+    {
+        lock (_searches)
+        {
+            var now=DateTime.UtcNow;
+            if (!_searches.TryGetValue(user,out var times)) _searches[user]=times=new();
+            while(times.TryPeek(out var start) && start<=now.AddMinutes(-1)) times.Dequeue();
+            if(times.Count>=Math.Max(1,_plugin.Configuration.SearchRateLimitPerMinute)) return false;
+            times.Enqueue(now);
+            return true;
+        }
+    }
 
     private const string ApiBase = "https://www.googleapis.com/youtube/v3";
 
@@ -68,7 +81,7 @@ public class YouTubeService : IDisposable
 
         try
         {
-            var url = $"{ApiBase}/videos?part=snippet&id=dQw4w9WgXcQ&key={Uri.EscapeDataString(key)}";
+            var url = $"{ApiBase}/videos?part=snippet&id=M7lc1UVf-VE&key={Uri.EscapeDataString(key)}";
             var response = await _httpClient.GetAsync(url, cancellationToken).ConfigureAwait(false);
             var body = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
 
@@ -82,14 +95,14 @@ public class YouTubeService : IDisposable
             {
                 result.Success = false;
                 result.Status = "Error";
-                result.ErrorMessage = $"HTTP {(int)response.StatusCode}: {Sanitize(body)}";
+                result.ErrorMessage = $"HTTP {(int)response.StatusCode}. Check the API key, YouTube Data API v3 and quota.";
             }
         }
-        catch (Exception ex)
+        catch (Exception)
         {
             result.Success = false;
             result.Status = "Error";
-            result.ErrorMessage = Sanitize(ex);
+            result.ErrorMessage = "Could not reach the YouTube Data API.";
         }
 
         return result;
@@ -99,30 +112,27 @@ public class YouTubeService : IDisposable
     /// Searches YouTube for videos, channels, and playlists.
     /// </summary>
     public async Task<YouTubeSearchResult> SearchAsync(
-        string query, int maxResults, string? pageToken, CancellationToken cancellationToken)
+        string query, int maxResults, string? pageToken, CancellationToken cancellationToken, string? bearer = null)
+    {
+        var key = bearer == null ? ApiKey : null;
+        if (string.IsNullOrEmpty(key) && bearer == null)
+            throw new InvalidOperationException("Connect YouTube or ask the administrator to configure a YouTube Data API key. You can also paste a video link.");
+
+        var url = $"{ApiBase}/search?part=snippet&type=video,channel,playlist&maxResults={Math.Clamp(maxResults,1,50)}" +
+                  $"&q={Uri.EscapeDataString(query)}";
+        if (key != null) url += "&key=" + Uri.EscapeDataString(key);
+        if (!string.IsNullOrEmpty(pageToken)) url += "&pageToken=" + Uri.EscapeDataString(pageToken);
+        using var request = new HttpRequestMessage(HttpMethod.Get, url);
+        if (bearer != null) request.Headers.Authorization = new("Bearer", bearer);
+        using var response = await _httpClient.SendAsync(request, cancellationToken).ConfigureAwait(false);
+        if (!response.IsSuccessStatusCode)
+            throw new HttpRequestException($"YouTube search failed (HTTP {(int)response.StatusCode}). Check the API key, account permissions and quota.");
+        return ParseSearch(await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false));
+    }
+
+    public static YouTubeSearchResult ParseSearch(string body)
     {
         var result = new YouTubeSearchResult();
-        var key = ApiKey;
-        if (string.IsNullOrEmpty(key))
-        {
-            throw new InvalidOperationException("YouTube API key is not configured.");
-        }
-
-        var url = $"{ApiBase}/search?part=snippet&type=video,channel,playlist&maxResults={maxResults}" +
-                  $"&q={Uri.EscapeDataString(query)}&key={Uri.EscapeDataString(key)}";
-        if (!string.IsNullOrEmpty(pageToken))
-        {
-            url += $"&pageToken={Uri.EscapeDataString(pageToken)}";
-        }
-
-        var response = await _httpClient.GetAsync(url, cancellationToken).ConfigureAwait(false);
-        var body = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
-
-        if (!response.IsSuccessStatusCode)
-        {
-            throw new HttpRequestException($"YouTube API error: HTTP {(int)response.StatusCode}");
-        }
-
         using var doc = JsonDocument.Parse(body);
         var root = doc.RootElement;
 
@@ -144,30 +154,20 @@ public class YouTubeService : IDisposable
         {
             foreach (var item in items.EnumerateArray())
             {
-                var kind = item.GetProperty("id").GetProperty("kind").GetString()!;
-                var snippet = item.GetProperty("snippet");
-
-                var video = new YouTubeVideo
-                {
-                    Title = snippet.GetProperty("title").GetString() ?? string.Empty,
-                    Description = snippet.GetProperty("description").GetString() ?? string.Empty,
-                    ChannelId = snippet.GetProperty("channelId").GetString() ?? string.Empty,
-                    ChannelTitle = snippet.GetProperty("channelTitle").GetString() ?? string.Empty,
-                    PublishedAt = snippet.GetProperty("publishedAt").GetDateTime(),
-                    ThumbnailUrl = snippet.GetProperty("thumbnails")
-                        .GetProperty("medium").GetProperty("url").GetString() ?? string.Empty
-                };
+                if (!item.TryGetProperty("id", out var ids) || !item.TryGetProperty("snippet", out var snippet)) continue;
+                var kind = Text(ids,"kind");
+                var video = Snippet(snippet);
 
                 if (kind == "youtube#video")
                 {
-                    video.VideoId = item.GetProperty("id").GetProperty("videoId").GetString() ?? string.Empty;
+                    video.VideoId = Text(ids,"videoId");
                     result.Videos.Add(video);
                 }
                 else if (kind == "youtube#channel")
                 {
                     var channel = new YouTubeChannel
                     {
-                        ChannelId = item.GetProperty("id").GetProperty("channelId").GetString() ?? string.Empty,
+                        ChannelId = Text(ids,"channelId"),
                         Title = video.Title,
                         Description = video.Description,
                         ThumbnailUrl = video.ThumbnailUrl,
@@ -179,7 +179,7 @@ public class YouTubeService : IDisposable
                 {
                     var playlist = new YouTubePlaylist
                     {
-                        PlaylistId = item.GetProperty("id").GetProperty("playlistId").GetString() ?? string.Empty,
+                        PlaylistId = Text(ids,"playlistId"),
                         Title = video.Title,
                         Description = video.Description,
                         ChannelId = video.ChannelId,
@@ -224,37 +224,38 @@ public class YouTubeService : IDisposable
             return null;
         }
 
-        var item = items[0];
-        var snippet = item.GetProperty("snippet");
-        var contentDetails = item.GetProperty("contentDetails");
-        var statistics = item.GetProperty("statistics");
-        var status = item.GetProperty("status");
+        return ParseVideo(items[0], videoId);
+    }
 
-        var video = new YouTubeVideo
-        {
-            VideoId = videoId,
-            Title = snippet.GetProperty("title").GetString() ?? string.Empty,
-            Description = snippet.GetProperty("description").GetString() ?? string.Empty,
-            ChannelId = snippet.GetProperty("channelId").GetString() ?? string.Empty,
-            ChannelTitle = snippet.GetProperty("channelTitle").GetString() ?? string.Empty,
-            Duration = contentDetails.GetProperty("duration").GetString() ?? string.Empty,
-            PublishedAt = snippet.GetProperty("publishedAt").GetDateTime(),
-            ThumbnailUrl = snippet.GetProperty("thumbnails")
-                .GetProperty("medium").GetProperty("url").GetString() ?? string.Empty,
-            IsEmbeddable = status.GetProperty("embeddable").GetBoolean(),
-            IsLive = contentDetails.TryGetProperty("liveStreamingDetails", out _) ||
-                     snippet.GetProperty("liveBroadcastContent").GetString() == "live"
+    internal static string Text(JsonElement obj,string name) =>
+        obj.ValueKind == JsonValueKind.Object && obj.TryGetProperty(name,out var v) ? v.ToString() : "";
+
+    internal static YouTubeVideo Snippet(JsonElement snippet)
+    {
+        var video = new YouTubeVideo {
+            Title = WebUtility.HtmlDecode(Text(snippet,"title")), Description = Text(snippet,"description"),
+            ChannelId = Text(snippet,"channelId"), ChannelTitle = Text(snippet,"channelTitle"),
+            IsLive = Text(snippet,"liveBroadcastContent") == "live",
+            PublishedAt = DateTime.TryParse(Text(snippet,"publishedAt"),out var date) ? date.ToUniversalTime() : null
         };
+        if (snippet.TryGetProperty("thumbnails",out var thumbs) && thumbs.ValueKind == JsonValueKind.Object)
+            foreach (var size in new[]{"medium","high","default"})
+                if (thumbs.TryGetProperty(size,out var img) && Text(img,"url") is {Length:>0} src) { video.ThumbnailUrl=src; break; }
+        return video;
+    }
 
-        if (statistics.TryGetProperty("viewCount", out var views))
+    public static YouTubeVideo ParseVideo(JsonElement item,string videoId)
+    {
+        var video = Snippet(item.GetProperty("snippet"));
+        video.VideoId = videoId;
+        if (item.TryGetProperty("contentDetails",out var details)) video.Duration=Text(details,"duration");
+        if (item.TryGetProperty("status",out var status) && status.TryGetProperty("embeddable",out var flag))
+            video.IsEmbeddable=flag.ValueKind==JsonValueKind.True;
+        if (item.TryGetProperty("statistics",out var stats))
         {
-            video.ViewCount = views.GetInt32();
+            if (long.TryParse(Text(stats,"viewCount"),out var views)) video.ViewCount=views;
+            if (long.TryParse(Text(stats,"likeCount"),out var likes)) video.LikeCount=likes;
         }
-        if (statistics.TryGetProperty("likeCount", out var likes))
-        {
-            video.LikeCount = likes.GetInt32();
-        }
-
         return video;
     }
 
@@ -292,8 +293,8 @@ public class YouTubeService : IDisposable
             ThumbnailUrl = snippet.GetProperty("thumbnails")
                 .GetProperty("medium").GetProperty("url").GetString() ?? string.Empty,
             PublishedAt = snippet.GetProperty("publishedAt").GetDateTime(),
-            SubscriberCount = statistics.TryGetProperty("subscriberCount", out var subs) ? subs.GetInt32() : 0,
-            VideoCount = statistics.TryGetProperty("videoCount", out var vcount) ? vcount.GetInt32() : 0
+            SubscriberCount = statistics.TryGetProperty("subscriberCount", out var subs) ? int.TryParse(subs.ToString(),out var n) ? n : 0 : 0,
+            VideoCount = statistics.TryGetProperty("videoCount", out var vcount) ? int.TryParse(vcount.ToString(),out var m) ? m : 0 : 0
         };
     }
 
@@ -382,21 +383,16 @@ public class YouTubeService : IDisposable
     /// </summary>
     public static string? ExtractVideoId(string url)
     {
-        if (string.IsNullOrEmpty(url)) return null;
-
-        // youtu.be/ID
-        var m = System.Text.RegularExpressions.Regex.Match(url, @"youtu\.be/([a-zA-Z0-9_-]{11})");
-        if (m.Success) return m.Groups[1].Value;
-
-        // youtube.com/watch?v=ID
-        m = System.Text.RegularExpressions.Regex.Match(url, @"[?&]v=([a-zA-Z0-9_-]{11})");
-        if (m.Success) return m.Groups[1].Value;
-
-        // youtube.com/embed/ID
-        m = System.Text.RegularExpressions.Regex.Match(url, @"youtube\.com/embed/([a-zA-Z0-9_-]{11})");
-        if (m.Success) return m.Groups[1].Value;
-
-        return null;
+        if (!Uri.TryCreate(url,UriKind.Absolute,out var uri) || uri.Scheme is not ("https" or "http")) return null;
+        var path = uri.AbsolutePath.Split('/',StringSplitOptions.RemoveEmptyEntries);
+        string? id = null;
+        if (uri.Host == "youtu.be") id = path.FirstOrDefault();
+        else if (uri.Host is "youtube.com" or "www.youtube.com" or "m.youtube.com" or "music.youtube.com" or "www.youtube-nocookie.com")
+        {
+            if (uri.AbsolutePath == "/watch") id = System.Web.HttpUtility.ParseQueryString(uri.Query)["v"];
+            else if (path.Length == 2 && path[0] is "shorts" or "live" or "embed") id = path[1];
+        }
+        return id != null && System.Text.RegularExpressions.Regex.IsMatch(id,@"\A[a-zA-Z0-9_-]{11}\z") ? id : null;
     }
 
     /// <summary>
@@ -410,18 +406,6 @@ public class YouTubeService : IDisposable
     /// </summary>
     public static string GetWatchUrl(string videoId) =>
         $"https://www.youtube.com/watch?v={Uri.EscapeDataString(videoId)}";
-
-    private static string Sanitize(Exception ex)
-    {
-        var msg = ex.Message;
-        return msg.Length > 300 ? msg.Substring(0, 300) + "..." : msg;
-    }
-
-    private static string Sanitize(string body)
-    {
-        // Never leak API keys in error messages.
-        return body.Length > 300 ? body.Substring(0, 300) + "..." : body;
-    }
 
     public void Dispose()
     {

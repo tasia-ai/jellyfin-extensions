@@ -12,13 +12,32 @@ public class CredentialProtector : IDisposable
 {
     private static readonly Lazy<CredentialProtector> Instance = new(() => new CredentialProtector());
     private readonly byte[] _key;
+    private static CredentialProtector? _installed;
+    internal static void Initialize(string folder)
+    {
+        Directory.CreateDirectory(folder);
+        var path = Path.Combine(folder,"youtube.key");
+        if (!File.Exists(path))
+        {
+            var options = new FileStreamOptions { Mode = FileMode.CreateNew, Access = FileAccess.Write };
+            if (!OperatingSystem.IsWindows()) options.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
+            using var stream = new FileStream(path,options);
+            stream.Write(RandomNumberGenerator.GetBytes(32));
+        }
+        var key=File.ReadAllBytes(path);
+        if (key.Length!=32) throw new InvalidDataException("Invalid YouTube credential key file.");
+        _installed=new CredentialProtector(key);
+    }
+
+    private CredentialProtector(byte[] key) => _key=key;
+
 
     private CredentialProtector()
     {
         _key = DeriveKey();
     }
 
-    public static CredentialProtector Current => Instance.Value;
+    public static CredentialProtector Current => _installed ?? Instance.Value;
 
     public string? Encrypt(string? plaintext)
     {
@@ -27,7 +46,7 @@ public class CredentialProtector : IDisposable
             return null;
         }
 
-        using var aes = new AesGcm(_key);
+        using var aes = new AesGcm(_key,16);
         var nonce = new byte[12];
         using (var rng = RandomNumberGenerator.Create())
         {
@@ -43,7 +62,7 @@ public class CredentialProtector : IDisposable
         Buffer.BlockCopy(nonce, 0, output, 0, nonce.Length);
         Buffer.BlockCopy(ciphertext, 0, output, nonce.Length, ciphertext.Length);
         Buffer.BlockCopy(tag, 0, output, nonce.Length + ciphertext.Length, tag.Length);
-        return Convert.ToBase64String(output);
+        return (ReferenceEquals(this,_installed) ? "v2:" : "") + Convert.ToBase64String(output);
     }
 
     public string? Decrypt(string? ciphertext)
@@ -55,6 +74,8 @@ public class CredentialProtector : IDisposable
 
         try
         {
+            if (ciphertext.StartsWith("v2:",StringComparison.Ordinal)) ciphertext=ciphertext[3..];
+            else if (ReferenceEquals(this,_installed)) return Instance.Value.Decrypt(ciphertext);
             var output = Convert.FromBase64String(ciphertext);
             if (output.Length < 12 + 16)
             {
@@ -68,7 +89,7 @@ public class CredentialProtector : IDisposable
             Buffer.BlockCopy(output, 12, ciphertextBytes, 0, ciphertextBytes.Length);
             Buffer.BlockCopy(output, output.Length - 16, tag, 0, 16);
 
-            using var aes = new AesGcm(_key);
+            using var aes = new AesGcm(_key,16);
             var plaintext = new byte[ciphertextBytes.Length];
             aes.Decrypt(nonce, ciphertextBytes, tag, plaintext);
             return Encoding.UTF8.GetString(plaintext);

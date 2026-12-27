@@ -128,9 +128,17 @@
     "guid": "e4b3653f-ABF2-4345-80D5-409EF67383FD",
     "imageUrl": "https://raw.githubusercontent.com/tasia-ai/jellyfin-extensions/main/repository/icon-youtube.png",
     "name": "Tasia YouTube Browser",
-    "overview": "Browse YouTube from Jellyfin Web. Keyword search, channel and playlist browsing, video thumbnails, durations, pagination, search history, favorites, bookmarks, recently opened videos, and embedded playback via the official YouTube iframe API.",
+    "overview": "Search and play videos in Jellyfin Web. Paste a video URL or search with a server API key or linked Google account. Optional read-only sign-in for subscriptions, channel uploads, liked videos and playlists. Includes local history, bookmarks and favorites.",
     "owner": "tasia-ai",
     "versions": [
+      {
+        "changelog": "Fix Jellyfin authentication, base paths, sparse results and large statistics. Add direct link playback, a YouTube launcher on Home, optional per-user Google sign-in, subscriptions, channel uploads, likes, playlists and separate Jellyfin history.",
+        "checksum": "3a7c877c25f913c31b49024a26cfcaed",
+        "sourceUrl": "https://raw.githubusercontent.com/tasia-ai/jellyfin-extensions/main/repository/Tasia.YouTube.1.1.0.zip",
+        "targetAbi": "12.4.0.0",
+        "timestamp": "2026-12-27T17:06:28Z",
+        "version": "1.1.0"
+      },
       {
         "changelog": "## [1.0.0] - 2026-12-08\n\n### Features\n- YouTube Data API v3 discovery (search, channels, playlists)\n- Official YouTube embedded player for playback\n- Keyword search with pagination\n- Channel and playlist browsing\n- YouTube URL parsing and video ID extraction\n- Embeddability checks with external playback fallback\n- Per-user favorites, bookmarks, search history, recently opened videos\n- Admin configuration page with API connection test\n- API key encrypted at rest; users never see secrets\n- Search rate limits and user/group access restrictions\n- Dark and light theme compatible, responsive layout\n",
         "checksum": "631abe41653cd086b84ac2b766b2d509",

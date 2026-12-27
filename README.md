@@ -122,14 +122,13 @@ volumes:
 
 ### Tasia YouTube Browser
 
-1. Go to Jellyfin Dashboard > **Tasia YouTube Browser** configuration page.
-2. Enter your YouTube Data API v3 key.
-3. Test the API connection.
-4. Users can access the YouTube Browser from the Jellyfin Web navigation.
+Open **▶ YouTube** on Jellyfin Web Home. Paste a video link, configure an API key for search or connect a personal Google account for subscriptions, liked videos and playlists.
+
+[Setup, account linking and history](docs/YouTube.md)
 
 ## Plugin Independence
 
-The two plugins are completely independent:
+Each plugin can be installed independently.
 - Installing one does not require the other.
 - Each has its own GUID, namespace, configuration, and release package.
 - Each can be uninstalled independently without affecting the other.

@@ -15,8 +15,8 @@ public class YouTubeVideo
     public string ThumbnailUrl { get; set; } = string.Empty;
     public string Duration { get; set; } = string.Empty;
     public DateTime? PublishedAt { get; set; }
-    public int ViewCount { get; set; }
-    public int LikeCount { get; set; }
+    public long ViewCount { get; set; }
+    public long LikeCount { get; set; }
     public bool IsEmbeddable { get; set; } = true;
     public bool IsLive { get; set; }
     public string? LiveStreamingDetails { get; set; }
@@ -73,6 +73,7 @@ public class YouTubeSearchResult
 public class UserYouTubeData
 {
     public string UserId { get; set; } = string.Empty;
+    public Dictionary<string,string> VideoTitles { get; set; } = new();
     public List<string> FavoriteVideoIds { get; set; } = new();
     public List<string> BookmarkedVideoIds { get; set; } = new();
     public List<string> SearchHistory { get; set; } = new();

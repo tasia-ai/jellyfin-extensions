@@ -43,7 +43,7 @@ public class YouTubeStorage : IDisposable
         var file = GetUserDataFile(userId);
         if (!File.Exists(file))
         {
-            return new UserYouTubeData { UserId = userId };
+            return new UserYouTubeData { UserId = userId, HistoryEnabled = _plugin.Configuration.UserHistoryEnabledByDefault };
         }
 
         try
@@ -57,7 +57,7 @@ public class YouTubeStorage : IDisposable
         }
         catch { }
 
-        return new UserYouTubeData { UserId = userId };
+        return new UserYouTubeData { UserId = userId, HistoryEnabled = _plugin.Configuration.UserHistoryEnabledByDefault };
     }
 
     /// <summary>
@@ -209,16 +209,19 @@ public class YouTubeStorage : IDisposable
     /// <summary>
     /// Records that a user opened a video.
     /// </summary>
-    public void AddRecentlyOpened(string userId, string videoId)
+    public void AddRecentlyOpened(string userId, string videoId, string? title=null)
     {
         var data = LoadUserData(userId);
         if (!data.HistoryEnabled) return;
 
+        if (!string.IsNullOrWhiteSpace(title) && title!=videoId && title!="YouTube")
+            data.VideoTitles[videoId]=title[..Math.Min(title.Length,250)];
         data.RecentlyOpenedVideoIds.Remove(videoId);
         data.RecentlyOpenedVideoIds.Insert(0, videoId);
         if (data.RecentlyOpenedVideoIds.Count > 50)
         {
             data.RecentlyOpenedVideoIds.RemoveRange(50, data.RecentlyOpenedVideoIds.Count - 50);
+            foreach (var key in data.VideoTitles.Keys.Where(k=>!data.RecentlyOpenedVideoIds.Contains(k)).ToArray()) data.VideoTitles.Remove(key);
         }
         SaveUserData(data);
     }

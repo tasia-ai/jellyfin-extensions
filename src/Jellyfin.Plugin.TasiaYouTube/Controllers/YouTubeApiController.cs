@@ -21,14 +21,16 @@ public class YouTubeApiController : ControllerBase
     private readonly YouTubeStorage _storage;
     private readonly IYouTubeAuthorization _authorization;
     private readonly Plugin _plugin;
+    private readonly Accounts _accounts;
 
     public YouTubeApiController(
-        Plugin plugin,
+        Plugin plugin, Accounts accounts,
         YouTubeService youTubeService,
         YouTubeStorage storage,
         IYouTubeAuthorization authorization)
     {
         _plugin = plugin;
+        _accounts = accounts;
         _youTubeService = youTubeService;
         _storage = storage;
         _authorization = authorization;
@@ -36,7 +38,11 @@ public class YouTubeApiController : ControllerBase
 
     private string? GetUserId()
     {
-        return YouTubeAuthorization.GetUserId(HttpContext);
+        var id=YouTubeAuthorization.GetUserId(HttpContext);
+        if (!Guid.TryParse(id,out var guid)) return null;
+        var cfg=_plugin.Configuration;
+        if (!cfg.IsEnabled || (cfg.AllowedUserIds.Count>0 && !cfg.AllowedUserIds.Contains(guid))) return null;
+        return id;
     }
 
     /// <summary>
@@ -45,7 +51,7 @@ public class YouTubeApiController : ControllerBase
     [HttpPost("test")]
     public async Task<IActionResult> TestConnection()
     {
-        if (GetUserId() == null) return Unauthorized();
+        if (YouTubeAuthorization.GetUserId(HttpContext) == null) return Unauthorized();
         if (!_authorization.CanAdminister(HttpContext, out _)) return Forbid();
         var result = await _youTubeService.TestConnectionAsync(HttpContext.RequestAborted);
         return Ok(new { result.Success, result.Status, result.ErrorMessage, result.Message });
@@ -61,14 +67,20 @@ public class YouTubeApiController : ControllerBase
         var userId = GetUserId();
         if (userId == null) return Unauthorized(new { error = "Authentication required." });
 
-        if (!string.IsNullOrWhiteSpace(q))
+        if (string.IsNullOrWhiteSpace(q) || q.Length>500) return BadRequest(new {error="Enter a search term of up to 500 characters."});
+        if (!_youTubeService.CanSearch(userId)) return StatusCode(429,new {error="Search limit reached. Try again in a minute."});
+        if (string.IsNullOrEmpty(pageToken))
         {
             _storage.AddSearchHistory(userId, q);
         }
 
         try
         {
-            var result = await _youTubeService.SearchAsync(q, maxResults, pageToken, HttpContext.RequestAborted);
+            var token = string.IsNullOrEmpty(_youTubeService.ApiKey)
+                ? await _accounts.Access(Guid.Parse(userId),HttpContext.RequestAborted) : null;
+            if (token==null && string.IsNullOrEmpty(_youTubeService.ApiKey))
+                return BadRequest(new {error="Connect YouTube or ask the administrator to configure a YouTube Data API key. You can also paste a video link."});
+            var result = await _youTubeService.SearchAsync(q, maxResults, pageToken, HttpContext.RequestAborted, token);
             return Ok(result);
         }
         catch (Exception ex)
@@ -80,6 +92,28 @@ public class YouTubeApiController : ControllerBase
     /// <summary>
     /// Gets a single video's details. Authenticated users only.
     /// </summary>
+    [HttpPost("opened/{videoId}")]
+    public IActionResult Opened(string videoId,[FromBody] string? title)
+    {
+        var user = GetUserId();
+        if (user==null) return Unauthorized();
+        if (!System.Text.RegularExpressions.Regex.IsMatch(videoId,@"\A[a-zA-Z0-9_-]{11}\z")) return BadRequest();
+        _storage.AddRecentlyOpened(user,videoId,title);
+        return Ok();
+    }
+
+    [HttpDelete("history/recent")]
+    public IActionResult ClearRecent()
+    {
+        var user=GetUserId();
+        if (user==null) return Unauthorized();
+        var data=_storage.LoadUserData(user);
+        data.RecentlyOpenedVideoIds.Clear();
+        data.VideoTitles.Clear();
+        _storage.SaveUserData(data);
+        return Ok();
+    }
+
     [HttpGet("video/{videoId}")]
     public async Task<IActionResult> GetVideo(string videoId)
     {
@@ -92,11 +126,6 @@ public class YouTubeApiController : ControllerBase
             if (video == null)
             {
                 return NotFound(new { error = "Video not found." });
-            }
-
-            if (_storage.IsHistoryEnabled(userId))
-            {
-                _storage.AddRecentlyOpened(userId, videoId);
             }
 
             return Ok(video);
@@ -293,7 +322,9 @@ public class YouTubeApiController : ControllerBase
         var userId = GetUserId();
         if (userId == null) return Unauthorized(new { error = "Authentication required." });
 
-        return Ok(_storage.GetRecentlyOpened(userId));
+        var data=_storage.LoadUserData(userId);
+        if (Request.Query["details"]=="true") return Ok(data.RecentlyOpenedVideoIds.Select(id=>new {id,title=data.VideoTitles.GetValueOrDefault(id,id)}));
+        return Ok(data.RecentlyOpenedVideoIds);
     }
 
     /// <summary>
@@ -314,13 +345,17 @@ public class YouTubeApiController : ControllerBase
     [HttpGet("config")]
     public IActionResult GetConfig()
     {
-        var userId = GetUserId();
+        var userId = YouTubeAuthorization.GetUserId(HttpContext);
         if (userId == null) return Unauthorized(new { error = "Authentication required." });
 
         return Ok(new
         {
             hasApiKey = !string.IsNullOrEmpty(_youTubeService.ApiKey),
-            searchRateLimitPerMinute = 30
+            oauthConfigured = _accounts.Configured,
+            cacheExpirationMinutes = _plugin.Configuration.MetadataCacheExpirationMinutes,
+            searchRateLimitPerMinute = _plugin.Configuration.SearchRateLimitPerMinute,
+            userHistoryEnabledByDefault = _plugin.Configuration.UserHistoryEnabledByDefault,
+            enabled = _plugin.Configuration.IsEnabled
         });
     }
 
@@ -330,8 +365,9 @@ public class YouTubeApiController : ControllerBase
     [HttpPost("settings")]
     public IActionResult SaveSettings([FromBody] YouTubeSettingsDto dto)
     {
-        if (GetUserId() == null) return Unauthorized();
+        if (YouTubeAuthorization.GetUserId(HttpContext) == null) return Unauthorized();
         if (!_authorization.CanAdminister(HttpContext, out _)) return Forbid();
+        _plugin.Configuration.IsEnabled = dto.Enabled ?? _plugin.Configuration.IsEnabled;
         _plugin.Configuration.MetadataCacheExpirationMinutes = dto.CacheExpirationMinutes ?? 1440;
         _plugin.Configuration.SearchRateLimitPerMinute = dto.SearchRateLimitPerMinute ?? 30;
         _plugin.Configuration.UserHistoryEnabledByDefault = dto.UserHistoryEnabledByDefault ?? true;
@@ -347,7 +383,7 @@ public class YouTubeApiController : ControllerBase
     [HttpPost("apiconfig")]
     public IActionResult SaveApiConfig([FromBody] ApiConfigDto dto)
     {
-        if (GetUserId() == null) return Unauthorized();
+        if (YouTubeAuthorization.GetUserId(HttpContext) == null) return Unauthorized();
         if (!_authorization.CanAdminister(HttpContext, out _)) return Forbid();
         var protector = CredentialProtector.Current;
 
@@ -372,13 +408,15 @@ public class YouTubeApiController : ControllerBase
 
     private static string Sanitize(Exception ex)
     {
-        var msg = ex.Message;
-        return msg.Length > 300 ? msg.Substring(0, 300) + "..." : msg;
+        if (ex is InvalidOperationException && (ex.Message.StartsWith("Connect YouTube") || ex.Message.StartsWith("Reconnect"))) return ex.Message;
+        if (ex is HttpRequestException && ex.Message.StartsWith("YouTube search failed")) return ex.Message;
+        return "YouTube request failed. Check the API configuration and connection.";
     }
 }
 
 public class YouTubeSettingsDto
 {
+    public bool? Enabled { get; set; }
     public int? CacheExpirationMinutes { get; set; }
     public int? SearchRateLimitPerMinute { get; set; }
     public bool? UserHistoryEnabledByDefault { get; set; }
