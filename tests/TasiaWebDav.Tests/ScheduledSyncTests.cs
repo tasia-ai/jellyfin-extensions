@@ -1,3 +1,8 @@
+using System.Security.Claims;
+using System.Text.Json;
+using Jellyfin.Plugin.TasiaWebDav.Controllers;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
 using System.Collections.Concurrent;
 using System.Net;
 using System.Reflection;
@@ -30,6 +35,7 @@ public class ScheduledSyncTests
     private sealed class Listings : HttpMessageHandler
     {
         public bool Added;
+        public bool Mixed;
         public bool Offline;
         public bool Malformed;
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken token)
@@ -40,8 +46,8 @@ public class ScheduledSyncTests
                 (folder ? "<D:collection/>" : "") +
                 "</D:resourcetype><D:getcontentlength>12345678</D:getcontentlength></D:prop>" +
                 "<D:status>HTTP/1.1 200 OK</D:status></D:propstat></D:response>";
-            var items = request.RequestUri!.AbsolutePath == "/" ? Entry("/Movies/", true) :
-                Entry("/Movies/Old.mkv") + (Added ? Entry("/Movies/New.mkv") : "");
+            var items = request.RequestUri!.AbsolutePath == "/" ? Entry("/Movies/") + (Mixed ? Entry("/Loose.mkv") : "") :
+                Entry("/Movies/Old.mkv") + (Added ? Entry("New.mkv") : "");
             return Task.FromResult(new HttpResponseMessage(HttpStatusCode.MultiStatus)
             {
                 Content = new StringContent(Malformed ? "<broken" : $"<D:multistatus xmlns:D='DAV:'>{items}</D:multistatus>")
@@ -80,20 +86,58 @@ public class ScheduledSyncTests
             await Run();
             Assert.Single(Files());
             listings.Added = true;
+            var api = new WebDavApiController(plugin, connections, scanner, library, null!)
+            {
+                ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext() }
+            };
+            var query = new WebDavApiController.BrowseRequest { Path = "Movies", Filter = "New" };
+            Assert.IsType<UnauthorizedResult>(await api.Browse(remote.Id, query));
+            var identity = new ClaimsIdentity(new[] { new Claim(ClaimTypes.NameIdentifier, Guid.NewGuid().ToString()) }, "test");
+            api.HttpContext.User = new ClaimsPrincipal(identity);
+            Assert.IsType<ForbidResult>(await api.Browse(remote.Id, query));
+            identity.AddClaim(new Claim(ClaimTypes.Role, "Administrator"));
+            Assert.IsType<BadRequestObjectResult>(await api.Browse(remote.Id, new() { Path = "../other" }));
+            async Task<string> Status()
+            {
+                var response = Assert.IsType<OkObjectResult>(await api.Browse(remote.Id, query));
+                var json = JsonSerializer.SerializeToElement(response.Value);
+                Assert.Equal(1, json.GetProperty("matched").GetInt32());
+                var row = json.GetProperty("rows")[0];
+                Assert.Equal("Movies/New.mkv", row.GetProperty("FullPath").GetString());
+                return row.GetProperty("status").GetString()!;
+            }
+            Assert.Equal("Missing shortcut", await Status());
             await Run();
             Assert.Equal(2, Files().Length);
+            Assert.Equal("Local only", await Status());
             await Run();
             Assert.Equal(2, ((FakeServer)manager).Scans);
             var success = library.GetJob(remote.Id).LastSuccessUtc;
             Assert.NotNull(success);
+            await library.GenerateAsync(remote, config.StreamBaseUrl!, false, CancellationToken.None,
+                applyCache: false, forceScan: true);
+            Assert.Equal(3, ((FakeServer)manager).Scans);
+            listings.Mixed = true;
+            await Run();
+            Assert.Equal(3, Files().Length);
+            Assert.Contains(Files(), f => f.EndsWith(Path.Combine("Movies", "New.strm")));
+            success = library.GetJob(remote.Id).LastSuccessUtc;
             listings.Malformed = true;
             await Assert.ThrowsAsync<InvalidOperationException>(Run);
-            Assert.Equal(2, Files().Length);
+            Assert.Equal(3, Files().Length);
             listings.Malformed = false;
             listings.Offline = true;
             await Assert.ThrowsAsync<InvalidOperationException>(Run);
-            Assert.Equal(2, Files().Length);
+            Assert.Equal(3, Files().Length);
             Assert.Equal(success, library.GetJob(remote.Id).LastSuccessUtc);
+            listings.Offline = false;
+            listings.Mixed = false;
+            var unrelated = Path.Combine(library.GetConnectionFolder(remote), "notes.txt");
+            File.WriteAllText(unrelated, "keep");
+            await Run();
+            Assert.Equal(2, Files().Length);
+            Assert.True(File.Exists(unrelated));
+            Assert.Equal(5, ((FakeServer)manager).Scans);
             config.StreamBaseUrl = null;
             await Assert.ThrowsAsync<InvalidOperationException>(Run);
             Assert.Contains("Public Jellyfin URL", library.GetJob(remote.Id).ErrorMessage);

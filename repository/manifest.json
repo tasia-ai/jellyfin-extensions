@@ -87,6 +87,14 @@
         "targetAbi": "12.4.0.0",
         "timestamp": "2026-12-27T08:11:34Z",
         "version": "1.0.11"
+      },
+      {
+        "changelog": "## [1.0.12] - 2026-12-27\n\n- Browse live WebDAV directories as an administrator and compare files with local shortcuts and the Jellyfin index.\n- Preserve nested shortcuts when loose files share the root. Limit stale file cleanup to this connection\u2019s generated stream links.\n- Handle relative links, directory suffixes and split property responses. Manual sync requests a new Jellyfin scan even for unchanged links.\n",
+        "checksum": "2a4ea47461346dfe9676b9180782dfee",
+        "sourceUrl": "https://raw.githubusercontent.com/tasia-ai/jellyfin-extensions/main/repository/Tasia.WebDav.1.0.12.zip",
+        "targetAbi": "12.4.0.0",
+        "timestamp": "2026-12-27T09:14:14Z",
+        "version": "1.0.12"
       }
     ]
   },

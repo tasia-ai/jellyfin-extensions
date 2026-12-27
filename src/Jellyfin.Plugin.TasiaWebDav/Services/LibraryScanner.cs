@@ -93,7 +93,7 @@ public class LibraryScanner : IDisposable
         "$recycle.bin", "system volume information", ".stfolder", ".sync", "tmp", "temp"
     };
 
-    private static bool ShouldSkipDirectory(string? name)
+    internal static bool ShouldSkipDirectory(string? name)
     {
         if (string.IsNullOrEmpty(name))
         {
@@ -107,7 +107,7 @@ public class LibraryScanner : IDisposable
         ScanResult result, CancellationToken cancellationToken, bool recursive, int maxDepth, bool useCache,
         Action<ScanResult>? progress)
     {
-        var visited = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var visited = new HashSet<string>(StringComparer.Ordinal);
         var queue = new Queue<(string Path, int Depth)>();
         queue.Enqueue((remotePath, 0));
 
@@ -171,6 +171,12 @@ public class LibraryScanner : IDisposable
             foreach (var item in items)
             {
                 if (cancellationToken.IsCancellationRequested) break;
+
+                if (item.Unreadable)
+                {
+                    result.ErrorMessage ??= $"WebDAV did not return readable properties for {item.FullPath}.";
+                    continue;
+                }
 
                 if (item.IsCollection)
                 {

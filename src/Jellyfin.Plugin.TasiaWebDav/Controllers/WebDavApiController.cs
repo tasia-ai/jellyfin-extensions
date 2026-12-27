@@ -240,6 +240,48 @@ public class WebDavApiController : ControllerBase
         return Ok();
     }
 
+    /// <summary>Read one live directory, without exposing credentials or playback links.</summary>
+    [HttpPost("connections/{id}/browse")]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    public async Task<IActionResult> Browse(Guid id, [FromBody] BrowseRequest request)
+    {
+        if (GetUserId() == null) return Unauthorized();
+        if (!IsAdmin(HttpContext)) return Forbid();
+        var connection = _connectionManager.GetConnection(id);
+        if (connection == null) return NotFound(new { error = "Unknown connection." });
+        if (!connection.IsEnabled) return BadRequest(new { error = "Enable this connection first." });
+        var path = (request.Path ?? "").Trim('/');
+        if (path.Contains('\\') || path.Split('/').Any(s => s is "." or ".." || s.Any(char.IsControl)))
+            return BadRequest(new { error = "Invalid folder path." });
+
+        try
+        {
+            var client = _connectionManager.GetClient(connection);
+            var items = await client.PropfindAsync(path, HttpContext.RequestAborted, "1").ConfigureAwait(false);
+            var entries = items.Where(i => i.FullPath.Length != 0).ToList();
+            var matches = entries.Where(i => i.Name.Contains(request.Filter ?? "", StringComparison.OrdinalIgnoreCase))
+                .OrderByDescending(i => i.IsCollection).ThenBy(i => i.Name, StringComparer.OrdinalIgnoreCase).ToList();
+            var offset = Math.Clamp(request.Offset, 0, Math.Max(0, matches.Count - 1));
+            const int limit = 100;
+            var rows = matches.Skip(offset).Take(limit).Select(i => new
+            {
+                i.Name, i.IsCollection, i.FullPath, i.ContentLength, i.LastModified,
+                status = _strmLibrary.DescribeItem(connection, i)
+            }).ToArray();
+            return Ok(new { path, total = entries.Count, matched = matches.Count, offset, rows });
+        }
+        catch (OperationCanceledException) when (HttpContext.RequestAborted.IsCancellationRequested) { throw; }
+        catch (OperationCanceledException) { return StatusCode(504, new { error = "WebDAV listing timed out." }); }
+        catch (Exception ex) { return StatusCode(502, new { error = ex.Message }); }
+    }
+
+    public sealed class BrowseRequest
+    {
+        public string? Path { get; set; }
+        public string? Filter { get; set; }
+        public int Offset { get; set; }
+    }
+
     /// <summary>
     /// Gets the .strm/library status for one connection.
     /// </summary>

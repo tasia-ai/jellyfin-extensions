@@ -113,6 +113,27 @@
     </table>
 </div>
 
+<div id="davBrowser" class="card hidden">
+    <div class="row"><h2 style="flex:1;margin:0" id="davTitle">Live WebDAV</h2>
+        <button type="button" class="secondary" id="davClose">Close</button></div>
+    <p id="davPath" class="pathLine"></p>
+    <div class="row">
+        <button type="button" class="secondary" id="davUp">↑ Up</button>
+        <button type="button" class="secondary" id="davRefresh">Refresh</button>
+        <input type="text" id="davSearch" placeholder="Filter this folder" aria-label="Filter this folder" />
+        <button type="button" id="davFind">Find</button>
+        <button type="button" id="davSync">Sync entire connection</button>
+    </div>
+    <p id="davSummary" role="status"></p>
+    <div style="overflow:auto;max-height:52vh">
+        <table><thead><tr><th>WebDAV name</th><th>Size</th><th>Modified</th><th>Jellyfin status</th></tr></thead>
+        <tbody id="davRows"></tbody></table>
+    </div>
+    <p>Missing shortcut means WebDAV lists the file but the plugin has not prepared it. Local only means the file exists locally but Jellyfin has no index entry at that path. Refresh after the Jellyfin scan finishes.</p>
+    <div class="row"><button type="button" class="secondary" id="davPrev">Previous</button>
+        <button type="button" class="secondary" id="davNext">Next</button></div>
+</div>
+
 <div id="connectionForm" class="card hidden">
     <h2 id="formTitle">Add WebDAV Connection</h2>
     <input type="hidden" id="editId" />
@@ -334,6 +355,10 @@
             const actions = document.createElement('td');
             actions.className = 'actions';
             addAction(actions, 'Edit', () => editConnection(c.id));
+            addAction(actions, 'Browse WebDAV', () => {
+                browseDav(c.id);
+                dav('Browser').scrollIntoView({block: 'start'});
+            });
             addAction(actions, 'Test', () => testConnection(c.id));
             addAction(actions, 'Add to Jellyfin', () => buildLibrary(c.id));
             if (lib && (libNames.length || lib.shortcutCount > 0)) {
@@ -344,6 +369,70 @@
             tbody.appendChild(tr);
         }
     }
+
+    const dav = key => document.getElementById('dav' + key);
+    let davId = null, davPath = '', davOffset = 0, davRequest = 0;
+    async function browseDav(id, path = '', offset = 0) {
+        const serial = ++davRequest;
+        const connection = connections.find(c => c.id === id);
+        if (!connection) return;
+        if (davId !== id || path !== davPath) dav('Search').value = '';
+        davId = id;
+        davPath = path;
+        davOffset = offset;
+        dav('Browser').classList.remove('hidden');
+        dav('Title').textContent = 'Live WebDAV · ' + connection.name;
+        dav('Path').textContent = (connection.remotePath || '/').replace(/\/+$/, '') + '/' + path;
+        dav('Up').disabled = !path;
+        dav('Rows').replaceChildren();
+        dav('Prev').disabled = dav('Next').disabled = true;
+        dav('Summary').textContent = 'Reading directory from WebDAV…';
+        try {
+            const response = await apiFetch('/connections/' + encodeURIComponent(id) + '/browse', {
+                method: 'POST', headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({path, offset, filter: dav('Search').value})
+            });
+            const data = await response.json();
+            if (serial !== davRequest) return;
+            if (!response.ok || !data) throw new Error(data?.error || 'HTTP ' + response.status);
+            davOffset = data.offset;
+            const end = data.offset + data.rows.length;
+            dav('Summary').textContent = data.total + ' entries on WebDAV · ' +
+                (end ? (data.offset + 1) + '–' + end + ' of ' + data.matched : 'No matches') +
+                ' · ' + new Date().toLocaleTimeString();
+            dav('Prev').disabled = !data.offset;
+            dav('Next').disabled = end >= data.matched;
+            for (const item of data.rows) {
+                const tr = document.createElement('tr');
+                if (item.isCollection) {
+                    const td = document.createElement('td');
+                    addAction(td, '📁 ' + item.name, () => browseDav(id, item.fullPath));
+                    tr.appendChild(td);
+                } else appendCell(tr, item.name);
+                tr.firstChild.style.overflowWrap = 'anywhere';
+                appendCell(tr, item.isCollection || item.contentLength == null ? '—' : item.contentLength.toLocaleString() + ' B');
+                appendCell(tr, item.lastModified ? new Date(item.lastModified).toLocaleString() : '—');
+                appendCell(tr, item.status);
+                tr.lastChild.style.color = item.status === 'Indexed' ? '#87dfaf' : item.status === 'Folder' ? '' : '#f6c371';
+                dav('Rows').appendChild(tr);
+            }
+        } catch (e) {
+            if (serial === davRequest) dav('Summary').textContent = 'Cannot list folder: ' + e.message;
+        }
+    }
+    dav('Close').onclick = () => { ++davRequest; davId = null; dav('Browser').classList.add('hidden'); };
+    dav('Up').onclick = () => browseDav(davId, davPath.split('/').slice(0, -1).join('/'));
+    dav('Refresh').onclick = () => browseDav(davId, davPath, davOffset);
+    dav('Find').onclick = () => browseDav(davId, davPath);
+    dav('Search').onkeydown = event => {
+        if (event.key === 'Enter') { event.preventDefault(); dav('Find').click(); }
+    };
+    dav('Prev').onclick = () => browseDav(davId, davPath, Math.max(0, davOffset - 100));
+    dav('Next').onclick = () => browseDav(davId, davPath, davOffset + 100);
+    dav('Sync').onclick = () => {
+        buildLibrary(davId);
+        document.getElementById('libraryMsg').scrollIntoView({block: 'center'});
+    };
 
     function appendCell(row, value) {
         const cell = document.createElement('td');
@@ -569,7 +658,7 @@
                         'error');
                 } else {
                     const libraries = (job.libraries || j.libraries || []).map(l => l.name).filter(Boolean);
-                    const createdAny = (job.libraries || []).some(l => l.created);
+                    const createdAny = (j.libraries || []).length > 0 || (job.libraries || []).some(l => l.created);
                     if (!createdAny && libraries.length) {
                         showMsg(
                             'libraryMsg',
@@ -585,6 +674,7 @@
                     }
                 }
                 await loadConnections();
+                if (davId === id) await browseDav(id, davPath, davOffset);
             } catch (e) {
                 // Keep polling; transient errors are harmless.
             }

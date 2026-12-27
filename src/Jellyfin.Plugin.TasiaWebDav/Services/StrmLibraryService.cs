@@ -145,7 +145,7 @@ public sealed class StrmLibraryService
         var state = TryBeginJob(connection);
         if (state == null) return false;
 
-        _ = Task.Run(() => RunJobAsync(connection, baseUrl, createLibrary, state, CancellationToken.None));
+        _ = Task.Run(() => RunJobAsync(connection, baseUrl, createLibrary, state, CancellationToken.None, forceScan: true));
         return true;
     }
 
@@ -177,7 +177,7 @@ public sealed class StrmLibraryService
     }
 
     private async Task<bool> RunJobAsync(WebDavConnection connection, string? baseUrl,
-        bool createLibrary, StrmJobState state, CancellationToken token)
+        bool createLibrary, StrmJobState state, CancellationToken token, bool forceScan = false)
     {
         try
         {
@@ -186,7 +186,7 @@ public sealed class StrmLibraryService
                 throw new InvalidOperationException("Set Public Jellyfin URL in Tasia WebDAV settings or use Add to Jellyfin once.");
             }
 
-            var result = await GenerateAsync(connection, baseUrl, createLibrary, token, state, applyCache: false)
+            var result = await GenerateAsync(connection, baseUrl, createLibrary, token, state, applyCache: false, forceScan: forceScan)
                 .ConfigureAwait(false);
             token.ThrowIfCancellationRequested();
             if (result.Failed > 0) state.ErrorMessage ??= $"{result.Failed} file(s) failed. Check the Jellyfin log.";
@@ -245,7 +245,7 @@ public sealed class StrmLibraryService
         bool createLibrary,
         CancellationToken cancellationToken,
         StrmJobState? job = null,
-        bool applyCache = true)
+        bool applyCache = true, bool forceScan = false)
     {
         if (string.IsNullOrWhiteSpace(baseUrl))
         {
@@ -286,37 +286,6 @@ public sealed class StrmLibraryService
                 job.FolderPath = connectionFolder;
             }
 
-            // Resolves the local target for a remote file: the top-level folder becomes
-            // the library group, and the rest of the path is mirrored below it.
-            (bool Ok, string Group, string GroupFolder, string LocalPath) ResolveTarget(string remotePath, bool shortcut)
-            {
-                var relativePath = remotePath.TrimStart('/');
-                var segments = relativePath.Split('/', StringSplitOptions.RemoveEmptyEntries);
-                if (segments.Length == 0)
-                {
-                    return (false, string.Empty, string.Empty, string.Empty);
-                }
-
-                var (group, innerPath) = ResolveGrouping(connection.SingleLibrary, relativePath);
-                var groupFolder = group.Length > 0
-                    ? Path.Combine(connectionFolder, SanitizeSegment(group))
-                    : connectionFolder;
-
-                var localRelativePath = BuildLocalRelativePath(innerPath, shortcut);
-                if (localRelativePath == null)
-                {
-                    return (false, string.Empty, string.Empty, string.Empty);
-                }
-
-                var localPath = Path.GetFullPath(Path.Combine(groupFolder, localRelativePath));
-                if (!IsInsideFolder(localPath, groupFolder))
-                {
-                    return (false, string.Empty, string.Empty, string.Empty);
-                }
-
-                return (true, group, groupFolder, localPath);
-            }
-
             void TrackFile(string group, string localPath)
             {
                 if (!groups.TryGetValue(group, out var list))
@@ -345,7 +314,7 @@ public sealed class StrmLibraryService
             {
                 try
                 {
-                    var target = ResolveTarget(media.RemotePath, shortcut: true);
+                    var target = ResolveTarget(connection, connectionFolder, media.RemotePath, shortcut: true);
                     if (!target.Ok)
                     {
                         failed++;
@@ -394,7 +363,7 @@ public sealed class StrmLibraryService
             // photo libraries are mirrored to local files and served like normal pictures.
             async Task MirrorPhotoAsync(DiscoveredMediaFile photo)
             {
-                var target = ResolveTarget(photo.RemotePath, shortcut: false);
+                var target = ResolveTarget(connection, connectionFolder, photo.RemotePath, shortcut: false);
                 if (!target.Ok)
                 {
                     failed++;
@@ -542,49 +511,28 @@ public sealed class StrmLibraryService
                 job.PhotosFound = scan.ImageFiles.Count;
             }
 
+            var removed = false;
             // Never infer deletions from a partial remote listing.
             cancellationToken.ThrowIfCancellationRequested();
             if (scan.ErrorMessage == null && scan.FailedDirectories == 0 && failed == 0)
             {
-                // Clean up shortcuts and folders that no longer exist remotely.
+                // Root-level media and nested groups share one tree. Reconcile the union once.
+                removed = RemoveStaleGeneratedFiles(connectionFolder, connection.Id, groups.Values.SelectMany(files => files));
                 foreach (var group in groups.Keys.ToList())
                 {
                     var groupFolder = group.Length > 0
                         ? Path.Combine(connectionFolder, SanitizeSegment(group))
                         : connectionFolder;
-                    RemoveStaleGeneratedFiles(groupFolder, groups[group]);
                     WriteManifest(groupFolder, connection.Id, groups[group]);
                 }
 
                 PruneEmptyDirectories(connectionFolder);
 
-                // Delete generated folders of groups that no longer exist remotely so that
-                // their Jellyfin libraries do not linger with stale items.
                 var expectedGroupFolders = new HashSet<string>(
                     groups.Keys.Select(g => Path.GetFullPath(g.Length > 0
                         ? Path.Combine(connectionFolder, SanitizeSegment(g))
                         : connectionFolder)),
                     StringComparer.OrdinalIgnoreCase);
-                try
-                {
-                    // In single-library mode every subfolder is content (a movie or
-                    // series folder), never an obsolete group folder: skip this sweep.
-                    if (!connection.SingleLibrary)
-                    {
-                        foreach (var directory in Directory.EnumerateDirectories(connectionFolder))
-                        {
-                            if (!expectedGroupFolders.Contains(Path.GetFullPath(directory)))
-                            {
-                                Directory.Delete(directory, recursive: true);
-                            }
-                        }
-                    }
-                }
-                catch (Exception ex)
-                {
-                    _logger.LogWarning(ex, "Could not remove obsolete generated folders in {Folder}", connectionFolder);
-                }
-
                 if (effectiveCreateLibrary)
                 {
                     await RemoveShadowingLibrariesAsync(connectionFolder, expectedGroupFolders).ConfigureAwait(false);
@@ -626,7 +574,7 @@ public sealed class StrmLibraryService
             }
 
             var changedCount = written.Count(kv => kv.Value == "changed");
-            if (changedCount > 0 || libraries.Any(l => l.Created))
+            if (removed || changedCount > 0 || libraries.Any(l => l.Created) || (forceScan && written.Count > 0))
             {
                 _libraryManager.QueueLibraryScan();
             }
@@ -1028,38 +976,97 @@ public sealed class StrmLibraryService
             : IsPhotoGroup(group);
     }
 
-    private void RemoveStaleGeneratedFiles(string folder, IReadOnlyCollection<string> current)
+    // Resolves the local target for a remote file: the top-level folder becomes
+    // the library group, and the rest of the path is mirrored below it.
+    private static (bool Ok, string Group, string GroupFolder, string LocalPath) ResolveTarget(WebDavConnection connection, string connectionFolder, string remotePath, bool shortcut)
+    {
+        var relativePath = remotePath.TrimStart('/');
+        var segments = relativePath.Split('/', StringSplitOptions.RemoveEmptyEntries);
+        if (segments.Length == 0)
+        {
+            return (false, string.Empty, string.Empty, string.Empty);
+        }
+
+        var (group, innerPath) = ResolveGrouping(connection.SingleLibrary, relativePath);
+        var groupFolder = group.Length > 0
+            ? Path.Combine(connectionFolder, SanitizeSegment(group))
+            : connectionFolder;
+
+        var localRelativePath = BuildLocalRelativePath(innerPath, shortcut);
+        if (localRelativePath == null)
+        {
+            return (false, string.Empty, string.Empty, string.Empty);
+        }
+
+        var localPath = Path.GetFullPath(Path.Combine(groupFolder, localRelativePath));
+        if (!IsInsideFolder(localPath, groupFolder))
+        {
+            return (false, string.Empty, string.Empty, string.Empty);
+        }
+
+        return (true, group, groupFolder, localPath);
+    }
+
+    internal string DescribeItem(WebDavConnection connection, WebDavItem item)
+    {
+        if (item.Unreadable) return "WebDAV properties unavailable";
+        if (item.FullPath.Split('/').Any(LibraryScanner.ShouldSkipDirectory) && item.IsCollection)
+            return "Folder skipped by scanner";
+        if (item.IsCollection) return "Folder";
+        if (item.FullPath.Split('/').SkipLast(1).Any(LibraryScanner.ShouldSkipDirectory))
+            return "In a skipped folder";
+        var shortcut = MediaExtensions.IsMedia(item.Name);
+        if (!shortcut && !MediaExtensions.IsImage(item.Name))
+            return MediaExtensions.IsSubtitle(item.Name) ? "Subtitle only" : "Unsupported extension";
+        var target = ResolveTarget(connection, GetConnectionFolder(connection), item.FullPath, shortcut);
+        if (!target.Ok) return "Invalid local path";
+        if (!shortcut && (!_plugin.Configuration.DownloadPhotos || !IsPhotoTarget(connection, target.Group)))
+            return "Photo import disabled here";
+        if (!File.Exists(target.LocalPath)) return shortcut ? "Missing shortcut" : "Photo not copied";
+        try
+        {
+            return _libraryManager.FindByPath(target.LocalPath, false) != null ? "Indexed" : "Local only";
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Jellyfin index lookup failed for {Path}", target.LocalPath);
+            return "Local · index unknown";
+        }
+    }
+
+    private bool RemoveStaleGeneratedFiles(string folder, Guid connectionId, IEnumerable<string> current)
     {
         if (!Directory.Exists(folder))
         {
-            return;
+            return false;
         }
 
+        var removed = false;
         var currentSet = new HashSet<string>(
             current.Select(Path.GetFullPath),
             StringComparer.Ordinal);
 
         try
         {
-            foreach (var file in Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories))
+            var options = new EnumerationOptions { RecurseSubdirectories = true, AttributesToSkip = FileAttributes.ReparsePoint };
+            foreach (var file in Directory.EnumerateFiles(folder, "*.strm", options))
             {
-                if (string.Equals(Path.GetFileName(file), ManifestFileName, StringComparison.Ordinal))
-                {
-                    continue;
-                }
-
-                if (!currentSet.Contains(Path.GetFullPath(file)))
+                if (currentSet.Contains(Path.GetFullPath(file))) continue;
+                // Custom library folders may also contain unrelated local files.
+                if (new FileInfo(file).Length <= 65536 &&
+                    Uri.TryCreate(File.ReadAllText(file).Trim(), UriKind.Absolute, out var link) &&
+                    link.AbsolutePath.StartsWith($"/webdav/stream/{connectionId:N}/", StringComparison.OrdinalIgnoreCase))
                 {
                     File.Delete(file);
+                    removed = true;
                 }
             }
-
-            PruneEmptyDirectories(folder);
         }
         catch (Exception ex)
         {
             _logger.LogWarning(ex, "Could not clean up stale generated files in {Folder}", folder);
         }
+        return removed;
     }
 
     private static void PruneEmptyDirectories(string folder)

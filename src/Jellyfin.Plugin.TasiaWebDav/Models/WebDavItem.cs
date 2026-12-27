@@ -12,6 +12,9 @@ public class WebDavItem
     /// </summary>
     public string Href { get; set; } = string.Empty;
 
+    /// <summary>True when the server listed a resource but denied its properties.</summary>
+    public bool Unreadable { get; set; }
+
     /// <summary>
     /// Gets or sets the display name of the resource.
     /// </summary>

@@ -163,7 +163,8 @@ public class WebDavClient : IDisposable
     public async Task<List<WebDavItem>> PropfindAsync(string relativePath, CancellationToken cancellationToken, string depth = "1")
     {
         var url = BuildUrl(relativePath);
-        var request = new HttpRequestMessage(new HttpMethod("PROPFIND"), url);
+        using var request = new HttpRequestMessage(new HttpMethod("PROPFIND"), url);
+        request.Headers.CacheControl = new System.Net.Http.Headers.CacheControlHeaderValue { NoCache = true };
 
         var propfindXml = @"<?xml version=""1.0"" encoding=""utf-8""?>
 <D:propfind xmlns:D=""DAV:"">
@@ -764,7 +765,7 @@ public class WebDavClient : IDisposable
                 throw new InvalidDataException("Expected a WebDAV multistatus directory listing.");
             }
             var basePath = Uri.UnescapeDataString(new Uri(BuildUrl(string.Empty)).AbsolutePath).TrimEnd('/');
-            var requestUri = new Uri(requestUrl);
+            var requestUri = new Uri(requestUrl.TrimEnd('/') + "/");
             var requestedPath = Uri.UnescapeDataString(requestUri.AbsolutePath).TrimEnd('/');
             foreach (var response in doc.Descendants(ns + "response"))
             {
@@ -799,11 +800,19 @@ public class WebDavClient : IDisposable
                     relativePath = itemPath.TrimStart('/');
                 }
 
-                var propstat = response.Element(ns + "propstat");
-                var prop = propstat?.Element(ns + "prop");
+                var prop = new XElement(ns + "prop", response.Elements(ns + "propstat")
+                    .Where(x => x.Element(ns + "status") is not { } status || status.Value.Split(' ', StringSplitOptions.RemoveEmptyEntries)
+                        .ElementAtOrDefault(1)?.StartsWith("2", StringComparison.Ordinal) == true)
+                    .Elements(ns + "prop").Elements());
+                if (!prop.HasElements && relativePath.Length == 0)
+                {
+                    throw new InvalidDataException("WebDAV returned an item without readable properties.");
+                }
 
-                var resourcetype = prop?.Element(ns + "resourcetype");
-                bool isCollection = resourcetype?.Element(ns + "collection") != null;
+                var resourcetype = prop.Element(ns + "resourcetype");
+                bool isCollection = resourcetype?.Element(ns + "collection") != null
+                    || itemUri.AbsolutePath.EndsWith("/", StringComparison.Ordinal)
+                    || string.Equals(prop.Element(ns + "getcontenttype")?.Value, "httpd/unix-directory", StringComparison.OrdinalIgnoreCase);
 
                 var nameSource = relativePath.Length > 0 ? relativePath : basePath;
                 var name = System.IO.Path.GetFileName(nameSource);
@@ -815,6 +824,7 @@ public class WebDavClient : IDisposable
                 var item = new WebDavItem
                 {
                     Href = href,
+                    Unreadable = !prop.HasElements,
                     Name = name,
                     IsCollection = isCollection,
                     RelativePath = relativePath
