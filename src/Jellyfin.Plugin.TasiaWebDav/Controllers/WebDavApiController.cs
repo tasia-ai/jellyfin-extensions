@@ -116,7 +116,7 @@ public class WebDavApiController : ControllerBase
             return BadRequest(new { error = "Name and server URL are required." });
         }
 
-        var protector = CredentialProtector.Current;
+        var protector = _plugin.Credentials;
         var existing = dto.Id.HasValue ? _connectionManager.GetConnection(dto.Id.Value) : null;
 
         // Accept a pasted full URL (including any WebDAV base path such as /dav).
@@ -175,7 +175,7 @@ public class WebDavApiController : ControllerBase
             EncryptedPassword = string.IsNullOrEmpty(dto.Password) && existing != null
                 ? existing.EncryptedPassword
                 : protector.Encrypt(dto.Password),
-            EncryptedBearerToken = string.IsNullOrEmpty(dto.BearerToken) && existing != null
+            EncryptedBearerToken = dto.ClearBearerToken ? null : string.IsNullOrEmpty(dto.BearerToken) && existing != null
                 ? existing.EncryptedBearerToken
                 : protector.Encrypt(dto.BearerToken),
             CustomHeadersJson = dto.CustomHeadersJson,
@@ -520,6 +520,7 @@ public class WebDavConnectionDto
     public AuthType? AuthenticationType { get; set; }
     public string Username { get; set; } = string.Empty;
     public string Password { get; set; } = string.Empty;
+    public bool ClearBearerToken { get; set; }
     public string BearerToken { get; set; } = string.Empty;
     public string CustomHeadersJson { get; set; } = string.Empty;
     public int? ConnectionTimeoutSeconds { get; set; }

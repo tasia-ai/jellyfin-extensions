@@ -22,6 +22,31 @@ public class ConnectionManager : IDisposable
     public ConnectionManager(Plugin plugin)
     {
         _plugin = plugin;
+        // Rewrap readable legacy credentials while the old machine identity is available.
+        var changed = false;
+        foreach (var connection in plugin.Configuration.Connections)
+        {
+            try
+            {
+                var password = plugin.Credentials.Upgrade(connection.EncryptedPassword);
+                var token = plugin.Credentials.Upgrade(connection.EncryptedBearerToken);
+                changed |= password != connection.EncryptedPassword || token != connection.EncryptedBearerToken;
+                connection.EncryptedPassword = password;
+                connection.EncryptedBearerToken = token;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                // A read-only data directory must not prevent use of existing credentials.
+            }
+        }
+        if (changed)
+        {
+            try { plugin.SaveConfiguration(); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                // In-memory values remain usable. Retry migration at the next startup.
+            }
+        }
     }
 
     /// <summary>
@@ -120,7 +145,7 @@ public class ConnectionManager : IDisposable
             return existing;
         }
 
-        var client = new WebDavClient(connection);
+        var client = new WebDavClient(connection, credentials: _plugin.Credentials);
         _clients[connection.Id] = client;
         return client;
     }
@@ -148,7 +173,7 @@ public class ConnectionManager : IDisposable
         var sw = System.Diagnostics.Stopwatch.StartNew();
         try
         {
-            using var client = new WebDavClient(connection);
+            using var client = new WebDavClient(connection, credentials: _plugin.Credentials);
             var success = await client.TestConnectionAsync(cancellationToken).ConfigureAwait(false);
             sw.Stop();
 
@@ -221,7 +246,7 @@ public class ConnectionManager : IDisposable
         }
         if (connection.IsEnabled)
         {
-            _clients[connection.Id] = new WebDavClient(connection);
+            _clients[connection.Id] = new WebDavClient(connection, credentials: _plugin.Credentials);
         }
     }
 

@@ -70,8 +70,13 @@ public class ScheduledSyncTests
             config.CreateLibrariesAutomatically = false;
             config.CacheExpirationMinutes = 120;
             var remote = new WebDavConnection { Name = "test", ServerUrl = "dav.example", SingleLibrary = false };
+            remote.EncryptedPassword = CredentialProtector.Current.Encrypt("legacy-test");
+            var previous = remote.EncryptedPassword;
             config.Connections.Add(remote);
             using var connections = new ConnectionManager(plugin);
+            Assert.NotEqual(previous, remote.EncryptedPassword);
+            using var reopened = new CredentialProtector(paths.DataPath);
+            Assert.Equal("legacy-test", reopened.Decrypt(remote.EncryptedPassword));
             var listings = new Listings();
             using var http = new HttpClient(listings);
             var clients = (ConcurrentDictionary<Guid, WebDavClient>)typeof(ConnectionManager)

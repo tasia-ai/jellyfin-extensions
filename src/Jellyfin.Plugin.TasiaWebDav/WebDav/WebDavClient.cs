@@ -21,6 +21,7 @@ namespace Jellyfin.Plugin.TasiaWebDav.WebDav;
 /// </summary>
 public class WebDavClient : IDisposable
 {
+    private readonly CredentialProtector _credentials;
     private readonly HttpClient _httpClient;
     private readonly HttpClient _streamingClient;
     private readonly WebDavConnection _connection;
@@ -33,9 +34,11 @@ public class WebDavClient : IDisposable
     /// </summary>
     /// <param name="connection">The WebDAV connection configuration.</param>
     /// <param name="httpClient">An optional shared HttpClient.</param>
-    public WebDavClient(WebDavConnection connection, HttpClient? httpClient = null)
+    /// <param name="credentials">Jellyfin data directory credential store.</param>
+    public WebDavClient(WebDavConnection connection, HttpClient? httpClient = null, CredentialProtector? credentials = null)
     {
         _connection = connection;
+        _credentials = credentials ?? CredentialProtector.Current;
         if (httpClient != null)
         {
             _httpClient = httpClient;
@@ -50,17 +53,17 @@ public class WebDavClient : IDisposable
         // Streaming gets its own client without a timeout: media bodies can be
         // gigabytes and must stream, not buffer (the shared client's timeout
         // would abort open-ended/full-body reads such as ffprobe's first request).
-        _streamingClient = CreateHttpClient(Timeout.InfiniteTimeSpan);
+        _streamingClient = CreateHttpClient(Timeout.InfiniteTimeSpan, allowRedirects: true);
 
         SetDefaultHeaders(_httpClient);
         SetDefaultHeaders(_streamingClient);
     }
 
-    private static HttpClient CreateHttpClient(TimeSpan timeout)
+    private static HttpClient CreateHttpClient(TimeSpan timeout, bool allowRedirects = false)
     {
         var handler = new HttpClientHandler
         {
-            AllowAutoRedirect = true,
+            AllowAutoRedirect = allowRedirects,
             UseCookies = false,
             ServerCertificateCustomValidationCallback = ValidateServerCertificate
         };
@@ -98,14 +101,6 @@ public class WebDavClient : IDisposable
             }
         }
 
-        if (!string.IsNullOrEmpty(_connection.EncryptedBearerToken))
-        {
-            var token = CredentialProtector.Current.Decrypt(_connection.EncryptedBearerToken);
-            if (!string.IsNullOrEmpty(token))
-            {
-                client.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
-            }
-        }
     }
 
     private static bool ValidateServerCertificate(HttpRequestMessage message, System.Security.Cryptography.X509Certificates.X509Certificate2? certificate,
@@ -162,7 +157,7 @@ public class WebDavClient : IDisposable
     /// <returns>The parsed WebDAV items.</returns>
     public async Task<List<WebDavItem>> PropfindAsync(string relativePath, CancellationToken cancellationToken, string depth = "1")
     {
-        var url = BuildUrl(relativePath);
+        var url = BuildUrl(relativePath).TrimEnd('/') + "/";
         using var request = new HttpRequestMessage(new HttpMethod("PROPFIND"), url);
         request.Headers.CacheControl = new System.Net.Http.Headers.CacheControlHeaderValue { NoCache = true };
 
@@ -181,12 +176,23 @@ public class WebDavClient : IDisposable
         request.Content = new StringContent(propfindXml, Encoding.UTF8, "application/xml");
         request.Headers.TryAddWithoutValidation("Depth", depth);
 
-        var response = await SendWithAuthAndRetryAsync(request, cancellationToken).ConfigureAwait(false);
+        using var response = await SendWithAuthAndRetryAsync(request, cancellationToken).ConfigureAwait(false);
+        if (response.StatusCode == HttpStatusCode.Unauthorized)
+        {
+            var offered = string.Join(", ", response.Headers.WwwAuthenticate.Select(h => h.Scheme).Distinct());
+            var mode = _connection.AuthenticationType == AuthType.None
+                ? (!string.IsNullOrEmpty(_connection.EncryptedBearerToken) ? "Bearer" :
+                    _httpClient.DefaultRequestHeaders.Authorization?.Scheme ?? "Anonymous")
+                : _connection.AuthenticationType.ToString();
+            var hint = mode == "Anonymous" ? "Select the authentication method required by your provider in Edit."
+                : "Check the account, app password or token, and the WebDAV base path in Edit.";
+            throw new HttpRequestException($"WebDAV 401: server rejected {mode}. " +
+                (offered.Length > 0 ? $"Server offers {offered}. " : "") + hint, null, HttpStatusCode.Unauthorized);
+        }
         if (!response.IsSuccessStatusCode)
         {
             var status = $"WebDAV server returned {(int)response.StatusCode} {response.ReasonPhrase} for {url}. "
                 + "Check the server URL (including any WebDAV base path such as /dav or /remote.php/dav) and the remote base path.";
-            response.Dispose();
             throw new HttpRequestException(status);
         }
 
@@ -249,7 +255,6 @@ public class WebDavClient : IDisposable
         if (!response.IsSuccessStatusCode)
         {
             var status = $"WebDAV server returned {(int)response.StatusCode} {response.ReasonPhrase} for the requested media file.";
-            response.Dispose();
             throw new HttpRequestException(status);
         }
 
@@ -553,6 +558,7 @@ public class WebDavClient : IDisposable
         var attempts = _connection.MaxRetryAttempts > 0 ? _connection.MaxRetryAttempts : 1;
         string? digestAuthorization = null;
         var digestHandled = false;
+        var redirects = 0;
         var rateLimitWaits = 0;
 
         for (var i = 0; i < attempts; i++)
@@ -585,17 +591,35 @@ public class WebDavClient : IDisposable
                 continue;
             }
 
+            // Directory redirects must preserve PROPFIND, its body and credentials.
+            // Never replay custom headers or credentials to a different origin.
+            if (httpClient == _httpClient && (int)response.StatusCode is 301 or 302 or 307 or 308)
+            {
+                var location = response.Headers.Location;
+                response.Dispose();
+                if (location == null || !Uri.TryCreate(uri, location, out var next) ||
+                    next.Scheme != uri.Scheme || next.IdnHost != uri.IdnHost || next.Port != uri.Port ||
+                    next.UserInfo.Length != 0)
+                    throw new HttpRequestException("WebDAV redirected to another origin. Enter the final WebDAV URL directly in Edit.");
+                if (++redirects > 4) throw new HttpRequestException("Too many WebDAV redirects. Check the base path.");
+                uri = next;
+                digestHandled = false;
+                digestAuthorization = null;
+                i--;
+                continue;
+            }
+
             // Digest needs one extra round trip: read the challenge, then replay with credentials.
             if (response.StatusCode == HttpStatusCode.Unauthorized &&
                 _connection.AuthenticationType == AuthType.Digest &&
                 !digestHandled)
             {
                 var challenge = response.Headers.WwwAuthenticate
-                    .FirstOrDefault(h => h.Scheme == "Digest")?.Parameter;
+                    .FirstOrDefault(h => h.Scheme.Equals("Digest", StringComparison.OrdinalIgnoreCase))?.Parameter;
                 response.Dispose();
                 if (challenge == null)
                 {
-                    throw new HttpRequestException("The WebDAV server requested Digest authentication but did not send a Digest challenge.");
+                    throw new HttpRequestException("WebDAV 401: Digest is selected but the server did not offer Digest. Check the authentication method and WebDAV endpoint in Edit.");
                 }
 
                 using var digestRequest = CreateMessage();
@@ -673,23 +697,29 @@ public class WebDavClient : IDisposable
                 break;
             case AuthType.None:
             default:
-                // Anonymous - no auth header.
+                if (!string.IsNullOrEmpty(_connection.EncryptedBearerToken))
+                {
+                    var token = _credentials.Decrypt(_connection.EncryptedBearerToken)
+                        ?? throw new InvalidOperationException("Saved WebDAV token is unreadable. Re-enter it in Edit and save.");
+                    request.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
+                }
                 break;
         }
     }
 
-    private void ApplyBasicAuthentication(HttpRequestMessage request)
+    private string ReadPassword()
     {
         if (string.IsNullOrEmpty(_connection.Username))
-        {
-            return;
-        }
+            throw new InvalidOperationException("WebDAV username is missing. Enter it in Edit and save.");
+        if (string.IsNullOrEmpty(_connection.EncryptedPassword))
+            throw new InvalidOperationException("WebDAV password is missing. Enter it in Edit and save.");
+        return _credentials.Decrypt(_connection.EncryptedPassword)
+            ?? throw new InvalidOperationException("Saved WebDAV password is unreadable. Re-enter it in Edit and save.");
+    }
 
-        var password = CredentialProtector.Current.Decrypt(_connection.EncryptedPassword);
-        if (password == null)
-        {
-            return;
-        }
+    private void ApplyBasicAuthentication(HttpRequestMessage request)
+    {
+        var password = ReadPassword();
 
         var token = Convert.ToBase64String(Encoding.UTF8.GetBytes($"{_connection.Username}:{password}"));
         request.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Basic", token);
@@ -698,16 +728,7 @@ public class WebDavClient : IDisposable
     private void ApplyDigestAuthentication(HttpRequestMessage request, string challenge,
         System.Net.Http.Headers.HttpRequestHeaders defaultHeaders)
     {
-        if (string.IsNullOrEmpty(_connection.Username))
-        {
-            return;
-        }
-
-        var password = CredentialProtector.Current.Decrypt(_connection.EncryptedPassword);
-        if (password == null)
-        {
-            return;
-        }
+        var password = ReadPassword();
 
         var parameters = ParseDigestChallenge(challenge);
         var method = request.Method.Method;

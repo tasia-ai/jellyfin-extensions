@@ -164,6 +164,7 @@
             <label style="display:block;margin-bottom:4px">Authentication</label>
             <select id="connAuth">
                 <option value="None">Anonymous</option>
+                <option value="Bearer">Bearer token</option>
                 <option value="Basic">Basic</option>
                 <option value="Digest">Digest</option>
             </select>
@@ -179,7 +180,7 @@
     </div>
     <div class="row">
         <div style="flex:1">
-            <label>Bearer token (optional)</label>
+            <label>Bearer token (Bearer mode)</label>
             <input type="password" id="connToken" placeholder="Bearer token" />
         </div>
         <div style="flex:1">
@@ -312,7 +313,7 @@
         tbody.innerHTML = '';
         for (const c of connections) {
             const tr = document.createElement('tr');
-            [c.name, c.effectiveUrl, c.remotePath, c.authenticationType].forEach(value => appendCell(tr, value));
+            [c.name, c.effectiveUrl, c.remotePath, authMode(c)].forEach(value => appendCell(tr, value));
             const statusCell = document.createElement('td');
             const badge = document.createElement('span');
             badge.className = 'badge ' + (c.isEnabled ? 'disabled' : 'bad');
@@ -477,6 +478,8 @@
         document.getElementById('connHttps').checked = true;
         document.getElementById('connRemotePath').value = '/';
         document.getElementById('connAuth').value = 'None';
+        document.getElementById('connPass').placeholder = 'Password';
+        document.getElementById('connToken').placeholder = 'Bearer token';
         document.getElementById('connUser').value = '';
         document.getElementById('connPass').value = '';
         document.getElementById('connToken').value = '';
@@ -493,6 +496,10 @@
         document.getElementById('connectionForm').classList.add('hidden');
     }
 
+    function authMode(c) {
+        return c.hasToken && c.authenticationType === 'None' ? 'Bearer' : c.authenticationType || 'None';
+    }
+
     function editConnection(id) {
         const c = connections.find(x => x.id === id);
         if (!c) return;
@@ -505,7 +512,9 @@
         document.getElementById('connPort').value = c.port || 443;
         document.getElementById('connHttps').checked = c.useHttps !== false;
         document.getElementById('connRemotePath').value = c.remotePath || '/';
-        document.getElementById('connAuth').value = c.authenticationType || 'None';
+        document.getElementById('connAuth').value = authMode(c);
+        document.getElementById('connPass').placeholder = c.hasPassword ? 'Saved · enter to replace' : 'Password';
+        document.getElementById('connToken').placeholder = c.hasToken ? 'Saved · enter to replace' : 'Bearer token';
         document.getElementById('connUser').value = c.username || '';
         document.getElementById('connPass').value = '';
         document.getElementById('connToken').value = '';
@@ -519,6 +528,8 @@
     }
 
     async function saveConnection() {
+        const mode = document.getElementById('connAuth').value;
+        const saved = connections.find(c => c.id === editingId);
         const conn = {
             id: editingId || null,
             name: document.getElementById('connName').value.trim(),
@@ -526,10 +537,11 @@
             port: parseInt(document.getElementById('connPort').value) || 443,
             useHttps: document.getElementById('connHttps').checked,
             remotePath: document.getElementById('connRemotePath').value.trim() || '/',
-            authenticationType: document.getElementById('connAuth').value,
+            authenticationType: mode === 'Bearer' ? 'None' : mode,
+            clearBearerToken: mode === 'None',
             username: document.getElementById('connUser').value.trim(),
             password: document.getElementById('connPass').value,
-            bearerToken: document.getElementById('connToken').value,
+            bearerToken: mode === 'Bearer' ? document.getElementById('connToken').value.trim() : '',
             customHeadersJson: document.getElementById('connHeaders').value.trim(),
             connectionTimeoutSeconds: parseInt(document.getElementById('connTimeout').value) || 30,
             maxRetryAttempts: parseInt(document.getElementById('connRetries').value) || 3,
@@ -537,6 +549,22 @@
             singleLibrary: document.getElementById('connSingleLib').checked,
             isEnabled: true
         };
+        if (mode === 'Bearer' && !conn.bearerToken && !saved?.hasToken) {
+            showMsg('connMsg', 'Enter the WebDAV bearer token.', 'error');
+            return;
+        }
+        if (mode !== 'Bearer' && document.getElementById('connToken').value) {
+            showMsg('connMsg', 'Select Bearer token as the authentication method or clear the token field.', 'error');
+            return;
+        }
+        if (mode === 'None' && (conn.username || conn.password) && !conn.customHeadersJson) {
+            showMsg('connMsg', 'Select Basic or Digest for username and password, or clear the login fields for anonymous access.', 'error');
+            return;
+        }
+        if ((mode === 'Basic' || mode === 'Digest') && (!conn.username || (!conn.password && !saved?.hasPassword))) {
+            showMsg('connMsg', 'Enter the WebDAV username and password.', 'error');
+            return;
+        }
         if (!conn.name || !conn.serverUrl) {
             showMsg('connMsg', 'Name and server URL are required.', 'error');
             return;
@@ -547,6 +575,8 @@
             body: JSON.stringify(conn)
         });
         if (r.ok) {
+            document.getElementById('connPass').value = '';
+            document.getElementById('connToken').value = '';
             hideConnectionForm();
             await loadConnections();
         } else {
@@ -560,6 +590,8 @@
         if (!confirm('Remove this WebDAV connection? Files on the remote server will NOT be deleted.')) return;
         const r = await apiFetch('/connections/' + encodeURIComponent(editingId), { method: 'DELETE' });
         if (r.ok) {
+            document.getElementById('connPass').value = '';
+            document.getElementById('connToken').value = '';
             hideConnectionForm();
             await loadConnections();
         } else {

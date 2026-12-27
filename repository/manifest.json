@@ -95,6 +95,14 @@
         "targetAbi": "12.4.0.0",
         "timestamp": "2026-12-27T09:14:14Z",
         "version": "1.0.12"
+      },
+      {
+        "changelog": "## [1.0.13] - 2026-12-27\n\n- Preserve WebDAV authentication on same-origin folder redirects.\n- Distinguish unreadable credentials from server rejection. Explicit Bearer mode.\n- Migrate readable passwords and tokens to a persistent key. Keep tasia-webdav-credentials.key in the Jellyfin data directory and include it in private backups. Previously unreadable credentials must be re-entered.\n",
+        "checksum": "4f2d8ac9dcd5550a39368c7b98cf50c3",
+        "sourceUrl": "https://raw.githubusercontent.com/tasia-ai/jellyfin-extensions/main/repository/Tasia.WebDav.1.0.13.zip",
+        "targetAbi": "12.4.0.0",
+        "timestamp": "2026-12-27T09:21:12Z",
+        "version": "1.0.13"
       }
     ]
   },

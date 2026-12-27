@@ -46,6 +46,7 @@ public class Plugin : BasePlugin<PluginConfiguration>, IHasWebPages, IPluginServ
     public Plugin(IApplicationPaths applicationPaths, IXmlSerializer xmlSerializer)
         : base(applicationPaths, xmlSerializer)
     {
+        Credentials = new CredentialProtector(applicationPaths.DataPath);
         Instance = this;
     }
 
@@ -60,6 +61,8 @@ public class Plugin : BasePlugin<PluginConfiguration>, IHasWebPages, IPluginServ
     {
         Instance = this;
     }
+
+    internal CredentialProtector Credentials { get; } = CredentialProtector.Current;
 
     private sealed class StubApplicationPaths : IApplicationPaths
     {
