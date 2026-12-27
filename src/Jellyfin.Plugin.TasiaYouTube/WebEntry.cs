@@ -39,7 +39,7 @@ public sealed class WebEntry : IStartupFilter
                 var pos = page.LastIndexOf("</body>", StringComparison.OrdinalIgnoreCase);
                 if (pos >= 0 && !page.Contains("TasiaYouTube/youtube.js", StringComparison.Ordinal))
                 {
-                    var bytes = Encoding.UTF8.GetBytes(page.Insert(pos, "<script defer src=\"../TasiaYouTube/youtube.js?v=1.3.0\"></script>"));
+                    var bytes = Encoding.UTF8.GetBytes(page.Insert(pos, "<script defer src=\"../TasiaYouTube/youtube.js?v=1.4.0\"></script>"));
                     res.ContentLength = bytes.Length;
                     res.Headers.Remove("ETag");
                     res.Headers.Remove("Last-Modified");

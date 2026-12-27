@@ -12,7 +12,7 @@
 <main><h1>Tasia YouTube Browser</h1>
 <button id="tyOpen" class="primary">Open YouTube library</button>
 <section><h2>Native Jellyfin library · Android, TV and PC</h2>
-<p>Each user can play search results immediately. In Jellyfin search, type <strong>yt NASA</strong> and open Videos. Use ♥ to save privately. Link Google once in Jellyfin Web to browse subscriptions.</p>
+<p>Each user can play search results immediately. In Jellyfin search, type <strong>yt NASA</strong> and open Videos. Use ♥ to save privately. Import subscriptions in My channels or allow Google sign-in below.</p>
 <label><input id="tyNative" type="checkbox"> Enable native playback with Gifted</label>
 <label><input id="tyPersonal" type="checkbox"> Show personal YouTube libraries when native playback is enabled</label>
 <p>Playback sends the video URL to yt.gifted.co.ke by default. No Google account credentials are sent. Playback depends on the provider being available.</p>
@@ -36,6 +36,10 @@
 <p>Leave credentials blank to keep saved values. Users connect separately from the YouTube library.</p>
 <div><button id="tySave" class="primary">Save credentials</button><button id="tyTest">Test saved API key</button></div>
 <output id="tyMsg" role="status"></output></section>
+<section><h2>Google sign-in access</h2>
+<p>Select your own Jellyfin profile and anyone else allowed to connect Google. No selection disables OAuth. Removing access pauses existing connections. Everyone with plugin access can still import channels privately.</p>
+<div id="tyPeople"></div>
+<button id="tyAccess" disabled>Save Google access</button><output id="tyAccessMsg"></output></section>
 <section><h2>Settings</h2>
 <label><input id="tyEnabled" type="checkbox"> Enable YouTube</label>
 <label><input id="tyAuto" type="checkbox"> Test the saved API key every 30 days</label>
@@ -69,6 +73,23 @@ async function load(){
  el('Msg').textContent=(c.hasApiKey?'API key saved':'No API key')+' · '+(c.oauthConfigured?'Google sign-in configured':'Google sign-in unavailable');
 }
 function action(id,fn,target='Msg'){el(id).onclick=async()=>{try{el(id).disabled=true;await fn()}catch(e){el(target).textContent=e.message}finally{el(id).disabled=false}}}
+async function people(){
+ const response=await fetch(ApiClient.getUrl('Users'),{headers:{Authorization:'MediaBrowser Token="'+ApiClient.accessToken()+'"',Accept:'application/json; profile="CamelCase"'}});
+ if(!response.ok)throw Error('Could not load Jellyfin profiles.');
+ const ids=(await api('google-users')).map(x=>x.replaceAll('-','').toLowerCase());
+ for(const user of await response.json()){
+   const label=document.createElement('label'),box=document.createElement('input');
+   label.style.cssText='display:block;padding:.45em';
+   box.type='checkbox';box.value=user.id;box.checked=ids.includes(user.id.replaceAll('-','').toLowerCase());
+   label.append(box,' '+user.name);el('People').append(label);
+ }
+ el('Access').disabled=false;
+}
+people().catch(e=>el('AccessMsg').textContent=e.message);
+action('Access',async()=>{
+ await api('google-users',Array.from(el('People').querySelectorAll('input:checked'),x=>x.value));
+ el('AccessMsg').textContent='Google access saved.';
+},'AccessMsg');
 action('NativeSave',async()=>{
  const cfg=await api('config');
  await api('settings',{...cfg,personalLibrary:el('Personal').checked,nativePlayback:el('Native').checked,nativeQuality:+el('Quality').value});

@@ -13,14 +13,15 @@ namespace Jellyfin.Plugin.TasiaYouTube.Services;
 // Only the authenticated owner's requests see these ephemeral Jellyfin items.
 // No queries, subscriptions or private shortcuts enter the server-wide index.
 public sealed class PersonalLibrary(IServerApplicationHost host,YouTubeStorage storage,
-    Accounts accounts,YouTubeService youtube) : IDisposable
+    Accounts accounts,YouTubeService youtube,LocalChannels local) : IDisposable
 {
     internal sealed record Node(string Kind,string Key,string Name,string Page="",string Description="");
     private readonly MemoryCache _cache=new(new MemoryCacheOptions {SizeLimit=16000});
     internal static readonly Node Home=new("root","","YouTube");
     private static readonly Node[] Shelves=[
         new("saved","","Moje filmy · ♥"),
-        new("subscriptions","","Subskrypcje"),
+        new("local","","Moje kanały"),
+        new("subscriptions","","Subskrypcje Google"),
         new("liked","","Polubione na YouTube"),
         new("playlists","","Playlisty"),
         new("recent","","Ostatnio otwierane"),
@@ -58,7 +59,7 @@ public sealed class PersonalLibrary(IServerApplicationHost host,YouTubeStorage s
         var dto=new BaseItemDto {
             Id=id,ServerId=host.SystemId,Name=node.Name,Overview=node.Description,
             IsFolder=!video,Type=root?BaseItemKind.CollectionFolder:video?BaseItemKind.Video:BaseItemKind.Folder,
-            CollectionType=root?CollectionType.homevideos:null,ChildCount=video?null:root?Shelves.Length:1,
+            CollectionType=root?CollectionType.homevideos:null,ChildCount=video?null:root?(accounts.Allowed(user)?Shelves.Length:Shelves.Length-3):1,
             ParentId=root?null:Key(user,Home),MediaType=video?MediaType.Video:MediaType.Unknown,
             PlayAccess=PlayAccess.Full,CanDelete=false,CanDownload=false,LocationType=LocationType.FileSystem,
             UserData=new UserItemDataDto {ItemId=id,Key=id.ToString("N"),IsFavorite=saved},
@@ -91,7 +92,7 @@ public sealed class PersonalLibrary(IServerApplicationHost host,YouTubeStorage s
     {
         var owner=user.ToString("N");
         var data=storage.LoadUserData(owner);
-        if(folder.Kind=="root")return [..Shelves];
+        if(folder.Kind=="root")return Shelves.Where(x=>accounts.Allowed(user) || x.Kind is not ("subscriptions" or "liked" or "playlists")).ToList();
         if(folder.Kind=="saved" || folder.Kind=="recent"){
             var ids=folder.Kind=="saved"?data.FavoriteVideoIds:data.RecentlyOpenedVideoIds;
             return ids.Where(NativeLibrary.ValidId).Select(id=>new Node("video",id,
@@ -117,6 +118,20 @@ public sealed class PersonalLibrary(IServerApplicationHost host,YouTubeStorage s
             if(folder.Page.Length==0)storage.AddSearchHistory(owner,folder.Key);
             _cache.Set(cacheKey,rows,new MemoryCacheEntryOptions().SetSize(rows.Count+1).SetAbsoluteExpiration(TimeSpan.FromMinutes(5)));
             return rows;
+        }
+        if(folder.Kind=="local"){
+            var channels=local.List(user);
+            if(channels.Length==0)return [new Node("notice","","Dodaj kanały w Jellyfin Web → YouTube → My channels")];
+            return channels.Select(c=>new Node("feed",c.Id,c.Title)).ToList();
+        }
+        if(folder.Kind=="feed"){
+            try {
+                var entries=await local.Videos(user,folder.Key,ct);
+                return entries.Select(v=>new Node("video",v.Id,v.Title,"",v.ChannelTitle)).ToList();
+            }
+            catch(Exception) when(!ct.IsCancellationRequested){
+                return [new Node("notice","","Kanał niedostępny · spróbuj ponownie później")];
+            }
         }
         if(folder.Kind=="notice")return [];
         if(!accounts.Connected(user)) return [new Node("notice","","Połącz YouTube na tym koncie w Jellyfin Web")];

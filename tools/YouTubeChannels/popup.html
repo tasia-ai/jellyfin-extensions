@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="pl"><meta charset="utf-8"><title>Moje kanały</title>
+<style>
+body{width:320px;margin:0;padding:22px;background:#12121b;color:#f6f7fa;font:14px/1.5 system-ui}
+h1{font-size:22px;letter-spacing:-.6px;margin:0}span{color:#ff4662}p{color:#c6c6d6}
+button,a{color:white;font:inherit;font-weight:600}button{background:#bd1d3d;border:0;border-radius:10px;padding:12px;width:100%;cursor:pointer}button:disabled{opacity:.6}
+#download{background:#22604e;border-radius:10px;padding:10px;text-align:center;text-decoration:none}
+#download:not([hidden]),output{display:block;margin:14px 0}
+</style>
+<h1><span>▶</span> Moje kanały</h1>
+<p>Otwórz <a href="https://www.youtube.com/feed/channels" target="_blank" rel="noopener noreferrer">listę subskrypcji YouTube</a>. Uruchom rozszerzenie na tej karcie i zostaw okienko otwarte podczas przewijania.</p>
+<button id="start">Zbierz kanały</button>
+<output role="status">Lista pozostaje na tym urządzeniu.</output>
+<a id="download" download="subscriptions.csv" hidden>Pobierz CSV</a>
+<p>W Jellyfin Web wybierz YouTube → My channels i wczytaj plik CSV.</p>
+<script src="popup.js"></script>
+</html>

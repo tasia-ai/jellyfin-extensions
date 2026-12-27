@@ -345,6 +345,22 @@ public class YouTubeApiController : ControllerBase
     /// <summary>
     /// Gets plugin configuration (non-sensitive). Authenticated users only.
     /// </summary>
+    [HttpGet("google-users")]
+    public IActionResult GoogleUsers()
+    {
+        if (!_authorization.CanAdminister(HttpContext, out _))return Forbid();
+        return Ok(_plugin.Configuration.GoogleUsers);
+    }
+
+    [HttpPost("google-users")]
+    public IActionResult SaveGoogleUsers([FromBody] Guid[] ids)
+    {
+        if (!_authorization.CanAdminister(HttpContext, out _))return Forbid();
+        _plugin.Configuration.GoogleUsers=ids.Where(id=>id!=Guid.Empty).Distinct().ToList();
+        _plugin.SaveConfiguration();
+        return Ok();
+    }
+
     [HttpGet("config")]
     public IActionResult GetConfig()
     {

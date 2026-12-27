@@ -128,9 +128,17 @@
     "guid": "e4b3653f-ABF2-4345-80D5-409EF67383FD",
     "imageUrl": "https://raw.githubusercontent.com/tasia-ai/jellyfin-extensions/main/repository/icon-youtube.png",
     "name": "Tasia YouTube Browser",
-    "overview": "Search with yt in Jellyfin, play MP4 with optional Gifted integration and save privately with the heart. Connect Google in Jellyfin Web for subscriptions, playlists and likes. Only administrators publish shared entries.",
+    "overview": "Import channels privately with CSV, links or the browser extension. Select profiles for Google sign-in. Search with yt in Jellyfin, save favorites and play MP4 with optional Gifted integration.",
     "owner": "tasia-ai",
     "versions": [
+      {
+        "changelog": "After updating, select your profile and other permitted accounts under Google sign-in access. OAuth is paused until selected. Everyone can import private channels via the optional browser extension, Takeout CSV or links. My channels shows recent public videos on demand.",
+        "checksum": "c199457fcdfe34fc41b89ebb18a0e1c0",
+        "sourceUrl": "https://raw.githubusercontent.com/tasia-ai/jellyfin-extensions/main/repository/Tasia.YouTube.1.4.0.zip",
+        "targetAbi": "12.4.0.0",
+        "timestamp": "2026-12-27T18:48:19Z",
+        "version": "1.4.0"
+      },
       {
         "changelog": "Personal YouTube views for each Jellyfin user, native yt search, subscriptions, favorites and authenticated MP4 playback. Admin shared publishing stays separate.",
         "checksum": "0ab485b91762754950b94d9b43fe4291",

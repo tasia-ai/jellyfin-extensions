@@ -78,6 +78,7 @@ public sealed class Registration : IPluginServiceRegistrator
         serviceCollection.AddSingleton<NativeLibrary>();
         serviceCollection.AddSingleton<GiftedStream>();
         serviceCollection.AddSingleton<PersonalLibrary>();
+        serviceCollection.AddSingleton<LocalChannels>();
         serviceCollection.AddScoped<PersonalFilter>();
         serviceCollection.Configure<Microsoft.AspNetCore.Mvc.MvcOptions>(o => o.Filters.Add(new Microsoft.AspNetCore.Mvc.ServiceFilterAttribute(typeof(PersonalFilter))));
         serviceCollection.AddSingleton<ApiHealth>();

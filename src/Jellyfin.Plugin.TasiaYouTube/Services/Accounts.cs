@@ -13,9 +13,15 @@ public sealed class Accounts : IDisposable
     private readonly HttpClient _http;
     private readonly string _folder;
     private readonly Func<string?> _client, _secret;
+    private readonly Func<Guid,bool> _allowed = _=>true;
+    public bool Allowed(Guid user)=>user!=Guid.Empty && _allowed(user);
     public Accounts(Plugin plugin) : this(plugin.DataFolderPath,
         () => Vault.Decrypt(plugin.Configuration.ClientId), () => Vault.Decrypt(plugin.Configuration.ClientSecret),
-        new HttpClient {Timeout=TimeSpan.FromSeconds(20)}) { }
+        new HttpClient {Timeout=TimeSpan.FromSeconds(20)})
+    {
+        _allowed=id=>plugin.Configuration.IsEnabled && plugin.Configuration.GoogleUsers.Contains(id) &&
+            (plugin.Configuration.AllowedUserIds.Count==0 || plugin.Configuration.AllowedUserIds.Contains(id));
+    }
 
     internal Accounts(string folder, Func<string?> client, Func<string?> secret, HttpClient http)
     {
@@ -30,13 +36,13 @@ public sealed class Accounts : IDisposable
     private string? Secret => _secret();
     public bool Configured => !string.IsNullOrWhiteSpace(Client) && !string.IsNullOrWhiteSpace(Secret);
     private string FileName(Guid user) => Path.Combine(_folder,"accounts",user.ToString("N")+".dat");
-    public bool Connected(Guid user) => File.Exists(FileName(user));
+    public bool Connected(Guid user) => Allowed(user) && File.Exists(FileName(user));
     private SemaphoreSlim Gate(Guid user) => _locks.GetOrAdd(user,_ => new SemaphoreSlim(1));
     private static string RandomValue() => WebEncoders.Base64UrlEncode(RandomNumberGenerator.GetBytes(32));
 
     public (string Url,string Browser) Start(Guid user,string redirect)
     {
-        if (!Configured || !Uri.TryCreate(redirect,UriKind.Absolute,out var uri) ||
+        if (!Allowed(user) || !Configured || !Uri.TryCreate(redirect,UriKind.Absolute,out var uri) ||
             !(uri.Scheme=="https" || (uri.Scheme=="http" && uri.IsLoopback)) ||
             !uri.AbsolutePath.EndsWith("/TasiaYouTube/callback",StringComparison.Ordinal) ||
             uri.Query.Length+uri.Fragment.Length+uri.UserInfo.Length!=0)
@@ -60,7 +66,7 @@ public sealed class Accounts : IDisposable
         await gate.WaitAsync(ct);
         try
         {
-            if (!_pending.TryRemove(entry)) return false;
+            if (!_pending.TryRemove(entry) || !Allowed(entry.Key)) return false;
             await Exchange(entry.Key,new() {["code"]=code,["redirect_uri"]=entry.Value.Redirect,
                 ["code_verifier"]=entry.Value.Verifier,["grant_type"]="authorization_code"},ct);
             return true;
@@ -113,7 +119,7 @@ public sealed class Accounts : IDisposable
         try
         {
             _pending.TryRemove(user,out _);
-            if (!Connected(user)) return true;
+            if (!File.Exists(FileName(user))) return true;
             try
             {
                 var token=Read(user);

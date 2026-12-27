@@ -1,0 +1,8 @@
+{
+  "manifest_version": 3,
+  "name": "Tasia • YouTube channels for Jellyfin",
+  "description": "Export a list of subscriptions from the open YouTube Channels page to a local CSV for My channels.",
+  "version": "1.4.0",
+  "permissions": ["activeTab", "scripting"],
+  "action": {"default_popup":"popup.html","default_title":"Export my YouTube channels"}
+}

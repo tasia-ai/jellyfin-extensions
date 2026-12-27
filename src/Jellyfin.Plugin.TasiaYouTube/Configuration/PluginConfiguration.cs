@@ -54,4 +54,5 @@ public class PluginConfiguration : BasePluginConfiguration
     /// Empty means all authenticated users.
     /// </summary>
     public List<Guid> AllowedUserIds { get; set; } = new();
+    public List<Guid> GoogleUsers { get; set; } = new();
 }

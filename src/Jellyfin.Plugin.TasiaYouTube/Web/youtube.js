@@ -47,7 +47,7 @@ iframe{width:100%;height:auto;min-height:200px;aspect-ratio:16/9;border:none;bac
 #options{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:12px 0}
 @media(max-width:600px){main{font-size:14px}header h1{width:100%}form button{padding:10px}}
 </style>
-<main><header><h1><span>▶</span> YouTube</h1><button id="account">Connect YouTube</button><button id="close">Close ✕</button></header>
+<main><header><h1><span>▶</span> YouTube</h1><button id="account" hidden>Connect YouTube</button><button id="close">Close ✕</button></header>
 <form><input type="search" aria-label="Search YouTube" placeholder="Search YouTube or paste a video link" required maxlength="500"><button>Search</button></form>
 <nav></nav><section id="player"></section><output role="status" id="msg"></output><div id="options"></div><section id="results"></section><footer></footer></main>`;
         const $=q=>root.querySelector(q);
@@ -91,6 +91,15 @@ iframe{width:100%;height:auto;min-height:200px;aspect-ratio:16/9;border:none;bac
             if(!id || (kind==='video'&&!videoId.test(id))) return;
             const article=make('article');
             const title=v.title || id;
+            if(kind==='local'){
+                article.style.cssText='background:#212330;padding:16px;border-radius:14px';
+                article.append(button(title,()=>load('feed',id)),make('small','Latest public videos'),
+                    button('Remove',async()=>{
+                        if(!confirm('Remove '+title+' from My channels?'))return;
+                        await api('local/'+id,'DELETE');article.remove();
+                    }));
+                grid.append(article);return;
+            }
             const main=kind==='channel'?(account.connected?button('',()=>load('channel',id)):external('',yt+'channel/'+encodeURIComponent(id))):
                 kind==='playlist'&&!account.connected?external('',yt+'playlist?list='+encodeURIComponent(id)):
                 button('',()=>kind==='playlist'?load('playlist',id):play(id,title));
@@ -109,12 +118,76 @@ iframe{width:100%;height:auto;min-height:200px;aspect-ratio:16/9;border:none;bac
                     if(remove&&current==='favorites')article.remove();
                 }),button('Bookmark',async b=>{await api('bookmarks/'+id,'POST');b.textContent='Bookmarked'}));
             }
+            if(kind==='channel')article.append(button('+ My channels',async b=>{
+                await api('local','POST',[{id,title}]);b.textContent='Saved privately';
+            }));
             if(kind==='video' && canPublish)article.append(button('+ Shared',async b=>{
                 if(!confirm('Share this public video in the Jellyfin YouTube library? Anyone with access to that library can see it.'))return;
                 await api('native','POST',{url:yt+'watch?v='+id,title});
                 b.textContent='Added to Jellyfin';
             }));
             grid.append(article);
+        }
+        function localTools(){
+            const panel=make('section');
+            panel.style.cssText='width:100%;padding:16px;background:#1a1b24;border-radius:16px';
+            const hint=make('p','Paste channel links, a single @handle, or select subscriptions.csv from Google Takeout. Only channel IDs and titles are saved on this Jellyfin account. Handles use the server API key.');
+            const box=make('textarea');
+            box.placeholder='https://www.youtube.com/channel/UC…';
+            box.setAttribute('aria-label','Channel links');
+            box.style.cssText='box-sizing:border-box;width:100%;background:#101118;color:white;border:1px solid #52586a;padding:12px;border-radius:10px';
+            const file=make('input');
+            file.type='file';file.accept='.csv';file.setAttribute('aria-label','Takeout CSV');
+            const preview=make('p');
+            let pending=[];
+            function parse(text){
+                pending=[];save.disabled=true;
+                if(text.length>2000000)throw Error('Use a smaller list.');
+                const entries=new Map();
+                let skipped=0;
+                for(let line of text.trim().split(/\r?\n/)){
+                    line=line.trim();
+                    if(!line)continue;
+                    const csv=line.match(/^"?(UC[\w-]{22})"?[,;]"?https?:\/\/(?:www\.)?youtube\.com\/channel\/\1\/?"?[,;](.*)$/i);
+                    const link=line.match(/^(?:https?:\/\/(?:www\.|m\.)?youtube\.com\/channel\/)?(UC[\w-]{22})(?:[/?#].*)?$/);
+                    if(csv||link){
+                        const id=(csv||link)[1];
+                        const title=csv?csv[2].replace(/^"(.*)"$/,'$1').replace(/""/g,'"').trim().slice(0,180):id;
+                        entries.set(id,{id,title:title||id});
+                    }else skipped++;
+                }
+                pending=[...entries.values()];
+                const handle=text.trim().match(/^(?:https?:\/\/(?:www\.|m\.)?youtube\.com\/)?(@[\p{L}\p{M}\p{N}._-]{1,60})(?:[/?#][^\s]*)?$/u);
+                if(handle){pending=[handle[1]];skipped=0}
+                preview.textContent=pending.length+' unique · '+skipped+' skipped (including headers) · '+pending.slice(0,3).map(x=>x.title||x).join(', ');
+                save.disabled=!pending.length||pending.length>2000;
+            }
+            const save=button('Import privately',async b=>{
+                b.disabled=true;
+                try{
+                    const entries=typeof pending[0]==='string'?[await api('local/resolve','POST',pending[0])]:pending;
+                    if(!panel.isConnected)return;
+                    const result=await api('local','POST',entries);
+                    if(!panel.isConnected)return;
+                    await load('local');
+                    if(current==='local')msg.textContent=result.added+' new channels saved. Duplicates merged.';
+                }finally{b.disabled=false}
+            });
+            save.disabled=true;
+            box.oninput=()=>{file.value='';try{parse(box.value)}catch(e){error(e)}};
+            file.onchange=async()=>{
+                pending=[];save.disabled=true;preview.textContent='';box.value='';
+                const chosen=file.files[0];
+                if(!chosen)return;
+                try{
+                    if(!/\.csv$/i.test(chosen.name)||chosen.size>2000000)throw Error('Select subscriptions.csv up to 2 MB.');
+                    const text=await chosen.text();
+                    if(file.files[0]===chosen)parse(text);
+                }catch(e){error(e)}
+            };
+            panel.append(make('b','My channels · no Google sign-in required'),hint,box,file,save,preview,
+                external('Browser extension ↗','https://github.com/tasia-ai/jellyfin-extensions/tree/main/tools/YouTubeChannels'),external('Google Takeout ↗','https://takeout.google.com/'));
+            options.append(panel);
         }
         async function load(section,term='',page=''){
             const seq=++generation;
@@ -125,7 +198,13 @@ iframe{width:100%;height:auto;min-height:200px;aspect-ratio:16/9;border:none;bac
             const params=new URLSearchParams({pageToken:page});
             try{
                 let result;
-                if(section==='search'){
+                if(section==='local'||section==='feed'){
+                    if(section==='local')localTools();
+                    else options.append(button('Back to My channels',()=>load('local')));
+                    const list=await api(section==='local'?'local':'local/'+encodeURIComponent(term));
+                    if(seq!==generation)return;
+                    for(const item of list)card(section==='local'?'local':'video',item.id,item);
+                } else if(section==='search'){
                     term=term.trim();
                     if(!term){msg.textContent='Search for a video or paste a YouTube link.';input.focus();return}
                     searchTerm=term;input.value=term;
@@ -172,9 +251,11 @@ iframe{width:100%;height:auto;min-height:200px;aspect-ratio:16/9;border:none;bac
         async function refresh(){
             const wasConnected=account.connected;
             account=await api('account');
+            $('#account').hidden=!account.allowed;
             $('#account').textContent=account.connected?'Disconnect YouTube':'Connect YouTube';
             $('nav').replaceChildren();
-            for(const [key,label] of [['search','Search'],['subscriptions','Subscriptions'],['liked','Liked videos'],['playlists','My playlists'],['favorites','Favorites'],['bookmarks','Bookmarks'],['history/recent','Recently opened in Jellyfin'],['history/search','Search history']]){
+            for(const [key,label] of [['search','Search'],['local','My channels'],['subscriptions','Google subscriptions'],['liked','Liked videos'],['playlists','My playlists'],['favorites','Favorites'],['bookmarks','Bookmarks'],['history/recent','Recently opened in Jellyfin'],['history/search','Search history']]){
+                if(!account.allowed && ['subscriptions','liked','playlists'].includes(key))continue;
                 const b=button(label,()=>{
                     if(!account.connected && ['subscriptions','liked','playlists'].includes(key)){
                         msg.textContent=account.configured?'Connect YouTube to open this section.':'Ask your administrator to configure Google sign-in.';return;
