@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Text.Json;
@@ -33,7 +34,28 @@ public sealed class GiftedStream : IDisposable
         if (!url.IsAbsoluteUri || url.Scheme!=origin.Scheme || url.Authority!=origin.Authority ||
             url.UserInfo!="" || url.Fragment!="" || !Regex.IsMatch(url.PathAndQuery,@"\A/api/file/[A-Za-z0-9._~-]+/video\z"))
             throw new InvalidDataException("Unexpected Gifted stream location.");
-        return new Link(url,result.GetProperty("tokenExpiresAt").GetDateTimeOffset());
+        return new Link(url,Expiry(result,DateTimeOffset.UtcNow));
+    }
+
+    internal static DateTimeOffset Expiry(JsonElement result,DateTimeOffset now)
+    {
+        // Gifted may send a site-local timestamp with GMT+3 instead of ISO 8601.
+        // Prefer relative TTLs so a clock difference cannot invalidate a fresh URL.
+        foreach(var (name,unit) in new[]{("tokenExpiresInSeconds",1),("tokenExpiresInMinutes",60)})
+        {
+            if(result.TryGetProperty(name,out var ttl) && ttl.ValueKind==JsonValueKind.Number &&
+                ttl.TryGetInt32(out var count) && count>0 && count<=86400/unit)
+                return now.AddSeconds(count*unit);
+        }
+        if(result.TryGetProperty("tokenExpiresAt",out var date) && date.ValueKind==JsonValueKind.String)
+        {
+            if(date.TryGetDateTimeOffset(out var iso))return iso;
+            if(DateTimeOffset.TryParseExact(date.GetString(),
+                ["yyyy-MM-dd HH:mm:ss 'GMT'z","yyyy-MM-dd HH:mm:ss 'GMT'zz","yyyy-MM-dd HH:mm:ss 'GMT'zzz"],
+                CultureInfo.InvariantCulture,DateTimeStyles.None,out var local))return local;
+        }
+        // An unknown expiry should disable caching, not prevent opening a validated URL.
+        return now;
     }
 
     private async Task<Link> Resolve(string id,int quality,Link? expired,CancellationToken ct)

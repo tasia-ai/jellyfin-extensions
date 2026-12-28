@@ -66,6 +66,7 @@ public sealed class PersonalLibrary(IServerApplicationHost host,YouTubeStorage s
             ImageTags=new(),BackdropImageTags=[],ProviderIds=new(),Genres=[],People=[],Studios=[],Taglines=[]
         };
         if(video){
+            dto.ProviderIds["TasiaYouTube"]=node.Key;
             dto.MediaSources=[Source(id)];dto.Container="mp4";dto.MediaSourceCount=1;
             dto.PrimaryImageAspectRatio=16.0/9;
             // Jellyfin clients may load artwork without a session header.

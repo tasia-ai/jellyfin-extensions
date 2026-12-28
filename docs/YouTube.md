@@ -1,8 +1,14 @@
-# Tasia YouTube Browser 1.5.0
+# Tasia YouTube Browser 1.5.1
 
 Install or update **Tasia YouTube Browser** in the [Tasia Jellyfin catalog](https://raw.githubusercontent.com/tasia-ai/jellyfin-extensions/main/repository/manifest.json). Restart Jellyfin and hard-refresh its bundled web client. Choose **▶ YouTube** on Home. Administrators can also use **Dashboard → Plugins → Tasia YouTube Browser → Open YouTube library**.
 
 ![YouTube library in Jellyfin Web](YouTube-1.1.0.jpg)
+
+## Odtwarzanie w 1.5.1
+
+W Jellyfin Web otwórz szczegóły filmu z prywatnej biblioteki i wybierz czerwony przycisk **▶ YouTube** obok standardowego odtwarzania. Otwiera osadzony odtwarzacz w Jellyfin Web, jeśli autor zezwala na osadzanie. Nie wymaga aktualizacji rozszerzenia przeglądarki 1.5.0.
+
+Standardowy przycisk odtwarzania i natywny klient Android TV nadal wymagają dostępnego MP4. Wersja 1.5.1 rozpoznaje czas ważności w sekundach, minutach i daty GMT przesyłane przez Gifted. Przy błędach sprawdź **Test video stream** w ustawieniach wtyczki. Jeśli Gifted zwraca HTTP 503 z powodu weryfikacji po stronie YouTube, odczekaj co najmniej dwie minuty lub użyj działającej własnej instancji zgodnej z API.
 
 ## Automatyczna synchronizacja od 1.5.0
 

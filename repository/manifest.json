@@ -132,6 +132,14 @@
     "owner": "tasia-ai",
     "versions": [
       {
+        "changelog": "Fix Gifted local GMT expiry and relative token lifetimes. Add a YouTube embedded player option on personal video details in Jellyfin Web. Improve stream test errors. Native playback still requires an available MP4 provider.",
+        "checksum": "8358fcb1e44ffbf8ea3cfd93fbba4001",
+        "sourceUrl": "https://raw.githubusercontent.com/tasia-ai/jellyfin-extensions/main/repository/Tasia.YouTube.1.5.1.zip",
+        "targetAbi": "12.4.0.0",
+        "timestamp": "2026-12-28T08:43:57Z",
+        "version": "1.5.1"
+      },
+      {
         "changelog": "Optional automatic YouTube subscription sync every 12 hours. Install browser extension 1.5.0 separately and select My channels > Pair browser over HTTPS. One-time pairing, revocation and optional two-pass removal. Manual imports and OAuth permissions stay separate.",
         "checksum": "e6b5a1e5829c4ed4df2f17895a5465e0",
         "sourceUrl": "https://raw.githubusercontent.com/tasia-ai/jellyfin-extensions/main/repository/Tasia.YouTube.1.5.0.zip",

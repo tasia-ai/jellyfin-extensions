@@ -36,7 +36,8 @@ public sealed class NativeController(Plugin plugin,NativeLibrary library,GiftedS
         try
         {
             using var response=await streams.Open(id,plugin.Configuration.NativeQuality,new RangeHeaderValue(0,31),HttpContext.RequestAborted);
-            if(!response.IsSuccessStatusCode || response.Content.Headers.ContentType?.MediaType is not ("video/mp4" or "application/octet-stream"))
+            response.EnsureSuccessStatusCode();
+            if(response.Content.Headers.ContentType?.MediaType is not ("video/mp4" or "application/octet-stream"))
                 return BadRequest(new {error="The provider did not return MP4 video."});
             var stream=await response.Content.ReadAsStreamAsync(HttpContext.RequestAborted);
             var buffer=new byte[32];
@@ -47,6 +48,12 @@ public sealed class NativeController(Plugin plugin,NativeLibrary library,GiftedS
         }
         catch(HttpRequestException ex) when(ex.StatusCode is HttpStatusCode.ServiceUnavailable or HttpStatusCode.TooManyRequests)
         {return StatusCode(503,new {error="Gifted is unavailable or rate limited. Try again after two minutes."});}
+        catch(OperationCanceledException) when(!HttpContext.RequestAborted.IsCancellationRequested)
+        {return StatusCode(504,new {error="Gifted timed out before it supplied video. Check the provider and try again."});}
+        catch(HttpRequestException ex) when(ex.StatusCode!=null)
+        {return StatusCode(502,new {error=$"Gifted returned HTTP {(int)ex.StatusCode.Value}. Check availability of this video."});}
+        catch(Exception ex) when(ex is InvalidDataException or System.Text.Json.JsonException or KeyNotFoundException or UriFormatException)
+        {return StatusCode(502,new {error="Gifted did not supply a valid same-server MP4 link."});}
         catch(Exception) {return StatusCode(502,new {error="Cannot open this video with the configured provider."});}
     }
 

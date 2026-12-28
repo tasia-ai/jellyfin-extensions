@@ -15,7 +15,7 @@
         return link;
     };
     let dialog;
-    window.tasiaOpenYouTube = () => {
+    window.tasiaOpenYouTube = (initial) => {
         const client=window.ApiClient;
         if (!client?.accessToken() || dialog?.open) return;
         const user=client.getCurrentUserId();
@@ -329,10 +329,47 @@ iframe{width:100%;height:auto;min-height:200px;aspect-ratio:16/9;border:none;bac
         modal.onclose=()=>{lifetime.abort();modal.remove()};
         document.body.append(modal);modal.showModal();input.focus();
         msg.textContent='Search YouTube, paste a link or explore your library.';
+        if(initial?.video && videoId.test(initial.video))play(initial.video,initial.title);
         refresh().catch(e=>{input.disabled=true;$('form button').disabled=true;$('#account').disabled=true;error(e)});
         api('config').then(cfg=>canPublish=cfg.canPublish).catch(()=>{});
         api('favorites').then(ids=>favorites=new Set(ids)).catch(error);
     };
+    // Keep the native play button intact. An explicit second choice lets the
+    // YouTube iframe handle playback when MP4 resolution is unavailable.
+    let pendingDetails='';
+    async function details(){
+        const hash=location.hash,client=window.ApiClient;
+        const id=new URLSearchParams(hash.split('?')[1]).get('id');
+        const user=client?.getCurrentUserId?.();
+        const key=user+'|'+hash;
+        for(const old of document.querySelectorAll('.ty-inline-play')){
+            if(old.dataset.key!==key)old.remove();
+        }
+        if(!user||!/^#!?\/?details\?/i.test(hash)||!id||!/^[a-f0-9-]{32,36}$/i.test(id))return;
+        const buttons=document.querySelector('.itemDetailPage:not(.hide) .mainDetailButtons');
+        if(!buttons||buttons.querySelector('.ty-inline-play')||pendingDetails===key)return;
+        pendingDetails=key;
+        try{
+            const item=await client.getItem(user,id);
+            const video=item?.ProviderIds?.TasiaYouTube;
+            if(!video||!videoId.test(video)||item.Type!=='Video'||hash!==location.hash||
+                user!==client.getCurrentUserId()||!buttons.isConnected||buttons.querySelector('.ty-inline-play'))return;
+            const button=make('button','▶ YouTube','ty-inline-play');
+            button.dataset.key=key;
+            button.type='button';
+            button.title='Play inside Jellyfin Web using the YouTube player';
+            button.style.cssText='background:#b61e35;color:white;border:0;border-radius:20px;padding:10px 16px;cursor:pointer;font:600 14px system-ui;white-space:nowrap';
+            button.onclick=()=>{
+                if(location.hash===hash&&client.getCurrentUserId()===user)
+                    window.tasiaOpenYouTube({video,title:item.Name});
+            };
+            buttons.querySelector('.btnPlay')?.after(button);
+        }catch{/* Ordinary or inaccessible Jellyfin items keep their original controls. */}
+        finally{if(pendingDetails===key)pendingDetails=''}
+    }
+    window.addEventListener('hashchange',details);
+    document.addEventListener('viewshow',details,true);
+    details();
     function home(){
         if(dialog?.open && dialog.dataset.route!==location.hash) dialog.close();
         const section=document.querySelector('#homeTab .homeSectionsContainer');
@@ -345,6 +382,8 @@ iframe{width:100%;height:auto;min-height:200px;aspect-ratio:16/9;border:none;bac
         if(title===section)title.prepend(b);else title.append(b);
     }
     const observer=new MutationObserver(records=>{
+        if(location.hash.includes('details?')&&records.some(r=>Array.from(r.addedNodes).some(n=>
+            n.nodeType===1&&(n.matches('.mainDetailButtons,.itemDetailPage')||n.querySelector('.mainDetailButtons')))))details();
         if(records.some(r=>Array.from(r.addedNodes).some(n=>n.nodeType===1 && (n.matches('.sectionTitle,#homeTab') || n.querySelector('.sectionTitle')))))home();
     });
     observer.observe(document.body,{childList:true,subtree:true});
